@@ -254,11 +254,18 @@ export async function runPortfolioScan(
   }
 
   const skipped: string[] = [];
+  // A rule that was asked to look and could not, as against one that had nothing to look at.
+  let ruleCouldNotLook = false;
   if (response.stats.drift_skipped_reason) {
     skipped.push(`allocation drift: ${response.stats.drift_skipped_reason}`);
+    // With no targets drift has nothing to measure against: the user's choice,
+    // recorded above, and not a fault. Counting it made every scan of such an
+    // account `degraded`, which hides the scan that really could not look (D435).
+    if (targets.length > 0) ruleCouldNotLook = true;
   }
   if (response.stats.insufficient_history?.length) {
     skipped.push(`insufficient price history: ${response.stats.insufficient_history.join(', ')}`);
+    ruleCouldNotLook = true;
   }
 
   /**
@@ -343,10 +350,11 @@ export async function runPortfolioScan(
     narratedByLlm: response.stats.narrated_by_llm,
     narrationFallbacks: response.stats.narration_fallbacks ?? {},
     skipped,
-    // A scan that could not price everything, or whose rules declined to run,
+    // A scan that could not price everything, or whose rules could not look,
     // did less than it appears to have done. Recording that is the difference
-    // between "nothing happened" and "we did not look".
-    degraded: portfolio.summary.degraded || skipped.length > 0,
+    // between "nothing happened" and "we did not look". `skipped` names every
+    // rule that did not run, whether or not that degrades the scan.
+    degraded: portfolio.summary.degraded || ruleCouldNotLook,
     proposalsSelected: selected.length,
     proposalsCreated: raised.filter((lifecycle) => lifecycle.proposalId !== null).length,
     proposalsHeld,
