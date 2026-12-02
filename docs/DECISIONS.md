@@ -445,3 +445,4 @@ while this file is out of date.
 | 432 | A moved price's re-check closes the old proposal whatever it decides |
 | 433 | Where Re-check appears |
 | 434 | A scan is sent a week of the feed's dedupe keys, newest first and at most what the request may carry |
+| 435 | Drift skipped because no targets are set does not make a scan `degraded` |

@@ -171,8 +171,12 @@ rejection rate is measurable rather than anecdotal.
 
 **Skips are reported as loudly as findings.** A scan that produced nothing because allocation drift
 had no targets configured is a different thing from a quiet market, and an empty feed cannot tell
-them apart. A run finishes `degraded` rather than `ok` whenever a rule declined to run or a holding
-could not be priced.
+them apart. Every rule that did not run is named in the run's `skipped`. A run finishes `degraded`
+rather than `ok` whenever a holding could not be priced or its quote was stale, or a rule could not
+look at what it was given (drift with targets set and a holding unpriced, a series too short).
+Drift with no targets set is named in `skipped` and leaves the run `ok` (D435): on an account that
+never set targets it would otherwise mark every run, and a status that never changes says nothing
+on the day a rule really could not look.
 
 ## 6. RAG design
 
