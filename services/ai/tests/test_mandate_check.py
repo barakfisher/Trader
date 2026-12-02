@@ -30,6 +30,7 @@ from app.agents.scan_log import ScanAgent
 from app.config import Settings, get_settings
 from app.db import get_engine
 from app.llm.base import (
+    CreditRefusedError,
     LLMBudgetExceededError,
     LLMCompletion,
     LLMRequestError,
@@ -37,6 +38,7 @@ from app.llm.base import (
     OwnKeyRequiredError,
     TokenUsage,
 )
+from app.llm.credit_refusal import PAYMENT_REQUIRED
 from app.main import app
 from app.models import MandateConflict
 
@@ -210,6 +212,12 @@ async def test_a_check_is_an_agent_call_on_the_agents_budget() -> None:
         ),
         (_agent(), OwnKeyRequiredError("own_key_required"), "own_key_required"),
         (_agent(), OwnKeyRequiredError("own_key_failed"), "own_key_failed"),
+        # Out of credit, on whoever's key: it says so, and is not "failed" (D435).
+        (
+            _agent(),
+            CreditRefusedError("stub", "HTTP 402", status_code=PAYMENT_REQUIRED, limit="account"),
+            "no_credit",
+        ),
         (_agent(), LLMRequestError("stub", "down"), "failed"),
         (_agent(), "not json", "failed"),
     ],

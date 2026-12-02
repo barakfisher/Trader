@@ -25,6 +25,7 @@ from app.core.logging import get_logger
 from app.llm.base import LLMProvider
 from app.llm.budget import BudgetedProvider, DailySpendGuard
 from app.llm.call_log import CallLog, RecordingProvider
+from app.llm.credit_outage import CreditOutageLedger, CreditOutageProvider
 from app.llm.model_choice import ChoosingProvider
 from app.llm.monthly_cap import MonthlyCapProvider
 from app.llm.null_provider import NullProvider
@@ -55,6 +56,7 @@ def build_llm(
     prices: PriceBook | None = None,
     users: UserModelStore | None = None,
     listed: OpenRouterModels | None = None,
+    credit_outages: CreditOutageLedger | None = None,
 ) -> LLMProvider:
     """The configured provider, recorded call by call when given a `call_log`.
 
@@ -75,6 +77,10 @@ def build_llm(
     D250); the admin's calls with no usable key of their own (D363) and the
     installation's own stay on the installation's key and its daily guard. Inside the recorder,
     so a refused call is recorded too.
+
+    Given `credit_outages`, a call refused for lack of credit opens that key's
+    outage and an answered one closes it (D436, `credit_outage.py`): outside
+    the payer gate, which is what says whose key a call ran on.
     """
     if prices is None:
         prices = PriceBook(settings.llm_model_prices)
@@ -95,6 +101,8 @@ def build_llm(
             )
 
         provider = OwnKeyProvider(provider, payer, own)
+    if credit_outages is not None:
+        provider = CreditOutageProvider(provider, credit_outages)
     if call_log is not None:
         provider = RecordingProvider(provider, call_log, model=model)
     if users is not None and listed is not None and models_are_choosable(settings):

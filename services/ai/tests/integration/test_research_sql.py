@@ -22,18 +22,21 @@ from app.analysis.thresholds import AnalysisThresholds
 from app.corpus.hashed_embedder import HashedEmbedder
 from app.corpus.vector_store import PgVectorStore
 from app.llm.base import (
+    CreditRefusedError,
     LLMCompletion,
     LLMTimeoutError,
     LLMUnavailableError,
     OwnKeyRequiredError,
     TokenUsage,
 )
+from app.llm.credit_refusal import FORBIDDEN
 from app.research.rating import UNSOURCED_PREFIX
 from app.research.run import (
     CALL_FAILED,
     CUT_BY_LIMIT,
     RESEARCH_ATTEMPTS,
     STOP_BUDGET,
+    STOP_NO_CREDIT,
     STOP_NO_MODEL,
     run_research,
 )
@@ -340,6 +343,20 @@ async def test_no_model_stops_the_run_at_its_first_call(loaded: Engine, agent: S
 
     run, ratings = _rows(loaded, run_id)
     assert (run.status, run.error) == ("done", STOP_NO_MODEL)
+    assert ratings == [] and len(llm.prompts) == 1
+
+
+async def test_a_credit_refusal_stops_the_run_at_its_first_call(
+    loaded: Engine, agent: ScanAgent
+) -> None:
+    refused = CreditRefusedError("scripted", "HTTP 403", status_code=FORBIDDEN, limit="key")
+    llm = ScriptedLLM(refused)
+
+    run_id, _ = await _run(loaded, agent, llm)
+
+    # D435: one refused call, not one for every holding, and the run says why.
+    run, ratings = _rows(loaded, run_id)
+    assert (run.status, run.error) == ("done", STOP_NO_CREDIT)
     assert ratings == [] and len(llm.prompts) == 1
 
 

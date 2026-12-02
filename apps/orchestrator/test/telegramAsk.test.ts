@@ -294,7 +294,7 @@ describe('the reply as plain text (D223)', () => {
   });
 
   it("says the catalogue's sentence for an outcome with no reply, in the language given (D224)", () => {
-    for (const outcome of ['failed', 'budget_reached', 'cap_reached', 'no_model', 'own_key_failed'] as const) {
+    for (const outcome of ['failed', 'budget_reached', 'cap_reached', 'no_model', 'own_key_failed', 'own_key_required', 'no_credit'] as const) {
       expect(plainAnswer(reply({ outcome, text: 'English server text' }), MESSAGES.he, null)).toBe(
         MESSAGES.he.ask.noReply[outcome],
       );

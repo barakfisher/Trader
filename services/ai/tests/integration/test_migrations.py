@@ -108,6 +108,12 @@ KNOWN_REFUSALS: dict[str, tuple[str, str]] = {
         "DELETE FROM agent_scans WHERE outcome = 'own_key_required'; "
         "DELETE FROM assistant_messages WHERE outcome = 'own_key_required'",
     ),
+    # A refusal for lack of credit has no name in 0091's outcomes (D435).
+    "0092_credit_outages": (
+        "no_credit rows exist",
+        "DELETE FROM agent_scans WHERE outcome = 'no_credit'; "
+        "DELETE FROM assistant_messages WHERE outcome = 'no_credit'",
+    ),
     # A re-check names the proposal it was for; 0065's triggers cannot (D212).
     "0066_proposal_refresh": (
         "agent_scans holds re-checks",

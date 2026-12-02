@@ -106,6 +106,7 @@ export const RESEARCH_STOPS = [
   'own_key_required',
   'own_key_failed',
   'safety_limit_reached',
+  'no_credit',
   'abandoned',
 ] as const;
 export type ResearchStop = (typeof RESEARCH_STOPS)[number];

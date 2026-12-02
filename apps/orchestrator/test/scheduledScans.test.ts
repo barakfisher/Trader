@@ -65,6 +65,8 @@ vi.mock('../src/db/queries.js', () => ({
   // The give-up alert's ledger (D298): every claim wins unless a test says otherwise.
   claimNotification: vi.fn(async () => ({ id: 'n-1' })),
   settleNotification: vi.fn(async () => undefined),
+  // No credit outage is waiting to be announced unless a test says so (D436).
+  listCreditOutageNoticesDue: vi.fn(async () => []),
 }));
 
 vi.mock('../src/services/tradeProposals.js', () => ({
@@ -75,6 +77,7 @@ const queries = await import('../src/db/queries.js');
 const scheduled = await import('../src/services/scheduledScans.js');
 const { LEGAL_NOT_ACCEPTED, USER_NOT_ACTIVE, accountHold } = await import('../src/services/accountHold.js');
 const { MAX_SLOT_ATTEMPTS, RETRY_AFTER_MS, nextAttempt, planScheduledScans, roundRobin, runSlotAttempt } = scheduled;
+const { creditNoticeText } = await import('../src/services/creditOutageNotices.js');
 
 const SCAN = { scan_id: 's-1', outcome: 'no_trade', steps: 2, cost_micro_usd: 30_000, model: 'm', answer: null, error: null };
 
@@ -322,6 +325,33 @@ describe('one attempt', () => {
     await runSlotAttempt(job, { ai, notifier: channel, now: () => new Date('2026-10-08T19:20:00Z') });
     expect(queries.finishRun).toHaveBeenCalledWith('run-1', 'failed', expect.objectContaining({ cause: 'timeout' }));
     expect(channel.send).toHaveBeenCalledTimes(1);
+  });
+
+  it('takes a refusal for credit as the answer, and says why at once (D436)', async () => {
+    // On 2026-11-27 this outcome was `failed`: three slots, nine attempts, one vague message.
+    const OUTAGE = {
+      outage_id: 'c0000000-0000-0000-0000-000000000001',
+      key_owner: null,
+      limit_kind: 'key' as const,
+      started_at: NOW,
+      ended_at: null,
+      recipient_id: USER,
+      agent_id: 'primary',
+    };
+    vi.mocked(queries.listCreditOutageNoticesDue).mockResolvedValueOnce([OUTAGE]);
+    const ai = fakeAi(async () => ({ ...SCAN, outcome: 'no_credit', error: 'CreditRefusedError: openrouter: HTTP 403' }));
+    const channel = notifier();
+
+    await runSlotAttempt(job, { ai, notifier: channel, now: () => NOW });
+
+    expect(queries.finishRun).toHaveBeenCalledWith('run-1', 'degraded', expect.objectContaining({ outcome: 'no_credit' }));
+    // Not `failed`, so the slot has its answer and no retry is planned.
+    attempts = [{ run_key: 'k', status: 'degraded', finished_at: NOW, stats: {} }];
+    expect(nextAttempt(attempts, { until: new Date(job.until) }, new Date(NOW.getTime() + RETRY_AFTER_MS))).toBeNull();
+    expect(channel.send).toHaveBeenCalledTimes(1);
+    expect(channel.send).toHaveBeenCalledWith(
+      expect.objectContaining({ title: creditNoticeText(OUTAGE, SETTINGS.language).headline }),
+    );
   });
 
   it('takes a spent budget or a paused agent as the answer: nothing to retry, nothing to report', async () => {

@@ -64,6 +64,7 @@ from app.core.logging import get_logger
 from app.llm import tracing
 from app.llm.base import (
     Caller,
+    CreditRefusedError,
     LLMProvider,
     MonthlyCapReachedError,
     OwnKeyFailedError,
@@ -573,6 +574,9 @@ def _outcome_for(stop: LoopStop) -> ScanOutcome:
         return "own_key_failed" if stop.cause.refusal == "own_key_failed" else "own_key_required"
     if isinstance(stop.cause, OwnKeyFailedError):
         return "own_key_failed"
+    if isinstance(stop.cause, CreditRefusedError):
+        # Whoever's key it was: paying fixes it, a retry does not (D435).
+        return "no_credit"
     return stop.end if stop.end != "answer" else "failed"
 
 

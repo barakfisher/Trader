@@ -4172,4 +4172,120 @@ describe.skipIf(DATABASE_URL === '')('queries.ts against Postgres', async () => 
       expect(await queries.applySuggestion(USER, agent, report!)).toEqual({ status: 'not_found' });
     });
   });
+
+  describe('credit outages (migration 0092, D436)', () => {
+    /** A second account, made the admin here: the one who hears about the installation's key. */
+    const ADMIN = randomUUID();
+    /** A third, disabled: never told anything. */
+    const DISABLED = randomUUID();
+
+    async function outage(owner: string | null, limit: string, ended: boolean = false): Promise<string> {
+      const { rows } = await getPool().query(
+        `INSERT INTO llm_credit_outages (user_id, limit_kind, started_at, ended_at)
+         VALUES ($1, $2, now() - interval '1 hour', CASE WHEN $3 THEN now() END) RETURNING id`,
+        [owner, limit, ended],
+      );
+      return rows[0].id as string;
+    }
+
+    async function notice(userId: string, kind: string, outageId: string, status: string = 'sent'): Promise<void> {
+      await getPool().query(
+        `INSERT INTO notifications (user_id, agent_id, channel, ref_kind, ref_id, route, reason, status, sent_at, dedupe_key)
+         VALUES ($1, $2, 'telegram', $3, $4, 'push', 'above_floor', $5, CASE WHEN $5 = 'sent' THEN now() END, $6)`,
+        [userId, await queries.primaryAgentId(userId), kind, outageId, status, `test:${kind}:${outageId}:${userId}`],
+      );
+    }
+
+    const due = async () =>
+      (await queries.listCreditOutageNoticesDue('telegram'))
+        .filter((row) => ([USER, ADMIN, DISABLED] as string[]).includes(row.recipient_id))
+        .map((row) => [row.recipient_id, row.key_owner, row.limit_kind, row.ended_at !== null]);
+
+    beforeAll(async () => {
+      await getPool().query("INSERT INTO users (id, role, status, llm_cap_micro_usd) VALUES ($1, 'admin', 'active', 0)", [ADMIN]);
+      // Made active and then disabled, so it has a primary agent like anyone
+      // else (the trigger seeds one for an active user only): what keeps it out
+      // of the notices is its status, and nothing else.
+      await getPool().query("INSERT INTO users (id, status, llm_cap_micro_usd) VALUES ($1, 'active', 0)", [DISABLED]);
+      await getPool().query("UPDATE users SET status = 'disabled' WHERE id = $1", [DISABLED]);
+    });
+
+    beforeEach(async () => {
+      // One open outage a key, and the installation's key is one for the whole database.
+      await getPool().query('DELETE FROM llm_credit_outages');
+      await getPool().query("DELETE FROM notifications WHERE ref_kind IN ('credit_outage', 'credit_restored')");
+    });
+
+    afterAll(async () => {
+      await getPool().query('DELETE FROM llm_credit_outages');
+      await getPool().query('DELETE FROM users WHERE id = ANY($1)', [[ADMIN, DISABLED]]);
+    });
+
+    it("shows a user their own key's outage, and the installation's to the admin alone", async () => {
+      await outage(null, 'key');
+      await outage(USER, 'account');
+      await outage(ADMIN, 'workspace', true);
+
+      expect((await queries.listOpenCreditOutages(USER)).map((row) => [row.key_owner, row.limit_kind])).toEqual([
+        [USER, 'account'],
+      ]);
+      // The admin's own key has an outage too, and it has ended.
+      expect((await queries.listOpenCreditOutages(ADMIN)).map((row) => [row.key_owner, row.limit_kind])).toEqual([
+        [null, 'key'],
+      ]);
+    });
+
+    it('owes a started notice to each active person the outage concerns, once', async () => {
+      const installation = await outage(null, 'key');
+      await outage(USER, 'account');
+      await outage(DISABLED, 'account');
+
+      expect((await due()).sort()).toEqual(
+        [
+          [ADMIN, null, 'key', false],
+          [USER, USER, 'account', false],
+        ].sort(),
+      );
+
+      // Claimed, whatever became of the send: not asked for again.
+      await notice(ADMIN, 'credit_outage', installation, 'failed');
+      expect(await due()).toEqual([[USER, USER, 'account', false]]);
+    });
+
+    it('owes an ended notice only to someone whose started notice was sent', async () => {
+      const told = await outage(null, 'key', true);
+      // The user's own outage ended before anyone heard it started: never announced.
+      await outage(USER, 'account', true);
+      await notice(ADMIN, 'credit_outage', told);
+
+      expect(await due()).toEqual([[ADMIN, null, 'key', true]]);
+
+      await notice(ADMIN, 'credit_restored', told);
+      expect(await due()).toEqual([]);
+    });
+
+    it('does not owe an ended notice for a started one the channel could not deliver', async () => {
+      const ended = await outage(null, 'key', true);
+      await notice(ADMIN, 'credit_outage', ended, 'failed');
+      expect(await due()).toEqual([]);
+    });
+
+    it('stops owing an ended notice once the outage ended long ago', async () => {
+      const old = await outage(null, 'key', true);
+      await notice(ADMIN, 'credit_outage', old);
+      await getPool().query(
+        `UPDATE llm_credit_outages SET started_at = now() - make_interval(days => $2 + 2),
+                ended_at = now() - make_interval(days => $2 + 1) WHERE id = $1`,
+        [old, queries.RESTORED_NOTICE_DAYS],
+      );
+      expect(await due()).toEqual([]);
+    });
+
+    it('lets the app role keep one open outage a key, as the AI service writes them', async () => {
+      await outage(null, 'key');
+      await expect(outage(null, 'account')).rejects.toThrow(/llm_credit_outages_one_open/);
+      await outage(USER, 'account');
+      await expect(outage(USER, 'key')).rejects.toThrow(/llm_credit_outages_one_open/);
+    });
+  });
 });

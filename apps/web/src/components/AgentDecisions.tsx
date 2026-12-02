@@ -80,6 +80,7 @@ function outcomeClass(scan: AgentScanSummary): string {
   if (
     scan.outcome === 'budget_reached' ||
     scan.outcome === 'cap_reached' ||
+    scan.outcome === 'no_credit' ||
     scan.outcome === 'own_key_required' ||
     scan.outcome === 'step_limit'
   ) {
@@ -173,6 +174,7 @@ function ScanDetail({ agentId, scanId }: { agentId: string; scanId: string }) {
       )}
       {data.outcome === 'own_key_failed' && <p className="text-loss">{t('agents.decisions.ownKeyFailed')}</p>}
       {data.outcome === 'own_key_required' && <p className="text-warn">{t('agents.decisions.ownKeyRequired')}</p>}
+      {data.outcome === 'no_credit' && <p className="text-warn">{t('agents.decisions.noCredit')}</p>}
       <Briefing briefing={data.briefing} />
       {data.transcript.map((step, index) =>
         isAnswerTurn(step) ? (

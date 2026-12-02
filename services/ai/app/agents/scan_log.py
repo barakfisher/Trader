@@ -24,7 +24,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.agents.mandate import Mandate, ready_to_scan
 
-#: Matches `0068_own_key_only.SCAN_OUTCOMES`; a test holds the two equal.
+#: Matches `0092_credit_outages.SCAN_OUTCOMES`; a test holds the two equal.
 ScanOutcome = Literal[
     "trade",
     "no_trade",
@@ -36,6 +36,7 @@ ScanOutcome = Literal[
     "cap_reached",
     "own_key_failed",
     "own_key_required",
+    "no_credit",
 ]
 #: Matches `0066_proposal_refresh.TRIGGERS`; a re-check is `refresh` (D212).
 ScanTrigger = Literal["manual", "schedule", "refresh"]

@@ -245,21 +245,27 @@ describe("the user's own OpenRouter key (D206, D245)", () => {
     expect(await screen.findByText("OpenRouter didn't accept that key. Check it and try again.")).toBeTruthy();
   });
 
-  it('explains a key OpenRouter refused since, and that work is stopped until it is saved again', async () => {
+  it('explains a key OpenRouter no longer accepts, and that work is stopped until a working one is saved', async () => {
     serve(
       { spend: MONTH },
       {
         available: true,
-        key: { ...SAVED_KEY, status: 'failed', failure: 'no_credit', failedAt: '2026-10-21T08:00:00Z' },
+        key: { ...SAVED_KEY, status: 'failed', failure: 'rejected', failedAt: '2026-10-21T08:00:00Z' },
       },
     );
     renderSettings();
 
-    expect(
-      await screen.findByText(/has no credit left: your account ran out, or the key reached the credit limit/),
-    ).toBeTruthy();
-    expect(screen.getByText(/Scans and questions are stopped until you add credit/)).toBeTruthy();
+    expect(await screen.findByText(/OpenRouter stopped accepting your key ending c0de/)).toBeTruthy();
+    expect(screen.getByText(/Scans and questions are stopped until you save a working key/)).toBeTruthy();
     expect(screen.queryByText(/installation's account/)).toBeNull();
+  });
+
+  it('says a key out of credit comes back by itself, and only a refused one is replaced (D437)', async () => {
+    serve({ spend: MONTH }, { available: true, key: SAVED_KEY });
+    renderSettings();
+
+    expect(await screen.findByText(/start again by themselves once you add credit or raise the limit/)).toBeTruthy();
+    expect(screen.getByText(/A key OpenRouter no longer accepts has to be replaced/)).toBeTruthy();
   });
 
   it('offers no form where the installation cannot use own keys', async () => {

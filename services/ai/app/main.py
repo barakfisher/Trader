@@ -24,6 +24,7 @@ from app.corpus.vector_store import PgVectorStore
 from app.db import get_engine
 from app.llm import tracing
 from app.llm.call_log import DatabaseCallLog
+from app.llm.credit_outage import DatabaseCreditOutageLedger
 from app.llm.factory import build_llm, models_are_choosable
 from app.llm.key_vault import build_vault
 from app.llm.monthly_cap import DatabaseSafetyLimitLedger
@@ -100,6 +101,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         prices=prices,
         users=app.state.user_models,
         listed=app.state.listed_models,
+        credit_outages=DatabaseCreditOutageLedger(get_engine()),
     )
     # Unlike the LLM above, a misconfigured embedder raises here in every
     # environment and stops the service starting. There is no honest null

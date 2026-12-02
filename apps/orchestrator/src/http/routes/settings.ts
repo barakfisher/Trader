@@ -25,6 +25,7 @@ import { z } from 'zod';
 
 import {
   UI_LANGUAGES,
+  type CreditOutagesResponse,
   type MonthlySpendResponse,
   type ObservationSeverity,
   type KeySpendResponse,
@@ -40,6 +41,7 @@ import {
 
 import {
   getMonthlySpend,
+  listOpenCreditOutages,
   getOrCreateUserSettings,
   replaceUserSettings,
   setSafetyLimit,
@@ -175,6 +177,21 @@ export function registerSettingsRoutes(app: Hono<AppEnv>): void {
         resetsOn: row.resets_on,
         installationFallback: row.installation_fallback,
       },
+    };
+    return context.json(body);
+  });
+
+  // The keys this user's work runs on that OpenRouter is refusing for credit now
+  // (D436): their own, and for the admin the installation's too. The banner on
+  // every screen reads this; nothing here is about anybody else's key.
+  app.get('/settings/credit-outages', async (context) => {
+    const rows = await listOpenCreditOutages(currentUserId(context));
+    const body: CreditOutagesResponse = {
+      outages: rows.map((row) => ({
+        key: row.key_owner === null ? 'installation' : 'own_key',
+        limit: row.limit_kind,
+        since: row.started_at.toISOString(),
+      })),
     };
     return context.json(body);
   });

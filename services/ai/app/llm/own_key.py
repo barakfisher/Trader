@@ -23,11 +23,18 @@ built with it (cheap: the adapter builds a client per call anyway), and the
 completion - or the error - is marked `paid_by="own_key"` (D209); anyone else
 without one is refused before a call is made (`OwnKeyRequiredError`).
 
-**A key OpenRouter refuses** (401: revoked or wrong; 402: out of credit) is
-marked failed and that one call fails with `OwnKeyFailedError` (D207): a scan
-or an `/ask` reply ends as `own_key_failed`, narration falls back to its
-template. From the next call on the user has no working key, so every call is
-refused until they save one that works.
+**A key OpenRouter does not accept** (401: revoked or wrong) is marked failed
+and that one call fails with `OwnKeyFailedError` (D207): a scan or an `/ask`
+reply ends as `own_key_failed`, narration falls back to its template. From the
+next call on the user has no working key, so every call is refused until they
+save one that works.
+
+**A key with no credit left is not marked** (D437, revising D207 and D211): the
+call fails with `CreditRefusedError`, as it does on the installation's key, and
+the next call tries again, so a top-up is enough and nothing has to be saved
+again. Until 2026-12 a 402 marked the key `no_credit` and stopped everything
+until it was re-saved - after a top-up too, which the user had no way to know.
+The outage itself is `credit_outage.py`'s to record.
 
 A payer that cannot be read (the database is down) fails the call as
 unavailable: unknown is never read as "the installation pays".
@@ -65,11 +72,11 @@ if TYPE_CHECKING:
 
 log = get_logger("llm.own_key")
 
-#: How OpenRouter says a key is unusable: 401 a key it does not accept, 402 an
-#: account with no credit left. Anything else (a timeout, a 5xx, a 429) is about
-#: this call, not the key, and is an ordinary provider error.
-KeyFailure = Literal["rejected", "no_credit"]
-KEY_FAILURES: dict[int, KeyFailure] = {401: "rejected", 402: "no_credit"}
+#: How OpenRouter says a key is unusable: 401, a key it does not accept.
+#: Anything else is about this call, not the key - a timeout, a 5xx, a 429, and a
+#: refusal for credit too (D437), which paying fixes with the same key.
+KeyFailure = Literal["rejected"]
+KEY_FAILURES: dict[int, KeyFailure] = {401: "rejected"}
 
 KeyStatus = Literal["valid", "failed"]
 

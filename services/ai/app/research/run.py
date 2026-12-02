@@ -42,6 +42,7 @@ from app.core.logging import get_logger
 from app.llm import tracing
 from app.llm.base import (
     Caller,
+    CreditRefusedError,
     LLMBudgetExceededError,
     LLMError,
     LLMProvider,
@@ -89,6 +90,9 @@ STOP_BUDGET = "budget_reached"
 STOP_TIME = "time_limit"
 STOP_HOLDINGS = "holdings_limit"
 STOP_NO_MODEL = "no_model"
+#: The provider refused a call for lack of credit (D435): the run stops at that
+#: call. On 2026-11-25 a run went on to all 22 holdings and was refused 22 times.
+STOP_NO_CREDIT = "no_credit"
 #: How a failed holding's problem begins: its call, its sources, or an answer
 #: the output limit cut before it was whole.
 CALL_FAILED = "the model call failed"
@@ -192,6 +196,8 @@ def _payer_stop(error: LLMError) -> str | None:
         return error.refusal
     if isinstance(error, OwnKeyFailedError):
         return "own_key_failed"
+    if isinstance(error, CreditRefusedError):
+        return STOP_NO_CREDIT
     if isinstance(error, MonthlyCapReachedError):
         return "safety_limit_reached"
     # The installation's daily ceiling, or no model at all: every next call is refused too.

@@ -39,6 +39,7 @@ from app.llm import tracing
 from app.llm.base import (
     AssistantMessage,
     Caller,
+    CreditRefusedError,
     LLMProvider,
     LLMUnavailableError,
     Message,
@@ -76,6 +77,7 @@ ReplyOutcome = Literal[
     "no_model",
     "own_key_failed",
     "own_key_required",
+    "no_credit",
 ]
 
 #: What the user reads when there is no checked reply. Server text in English, the
@@ -102,6 +104,10 @@ NO_REPLY_TEXT: dict[str, str] = {
     "own_key_required": (
         "The assistant answers on your own OpenRouter key, and none is saved. Add one in "
         "Settings to ask questions."
+    ),
+    "no_credit": (
+        "OpenRouter refused this question because no credit is left to pay for it. Questions "
+        "are answered again once credit is added or the spending limit is raised."
     ),
 }
 CLARIFY_BLANK = (
@@ -350,6 +356,10 @@ async def _converse(
             # Not repaired: the key is marked failed, and a second try would be
             # refused for want of a working key (D207, D245).
             turn.outcome = "own_key_failed"
+            return
+        if isinstance(stop.cause, CreditRefusedError):
+            # Not repaired either: a second call is refused the same way (D435).
+            turn.outcome = "no_credit"
             return
         if stop.end != "answer" or stop.reply is None:
             turn.outcome = "no_model" if isinstance(stop.cause, LLMUnavailableError) else "failed"

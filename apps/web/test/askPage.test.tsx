@@ -209,6 +209,8 @@ describe('what is not an answer', () => {
     ['failed', /No answer I could check against the data/],
     ['budget_reached', /spending limit for questions is reached/],
     ['no_model', /needs a model/],
+    // D435: the cause and the remedy, not "failed".
+    ['no_credit', /OpenRouter refused this question for lack of credit/],
   ] as const)('%s is said plainly, not as an error', async (outcome, text) => {
     post.mockResolvedValueOnce(reply({ outcome, text: 'server words', sources: [], suggestions: [] }));
     renderAsk();

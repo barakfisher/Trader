@@ -857,6 +857,7 @@ class MandateCheckResponse(BaseModel):
             "own_key_required",
             "own_key_failed",
             "safety_limit_reached",
+            "no_credit",
         ]
         | None
     ) = None
@@ -934,6 +935,7 @@ class AgentScanResponse(BaseModel):
         "cap_reached",
         "own_key_failed",
         "own_key_required",
+        "no_credit",
     ]
     steps: int = Field(description="Tool calls made (D15's step limit counts these).")
     cost_micro_usd: int
@@ -992,6 +994,7 @@ class AssistantReply(BaseModel):
         "no_model",
         "own_key_failed",
         "own_key_required",
+        "no_credit",
     ]
     reason: Literal["off_domain", "advice", "action", "prompt"] | None = Field(
         description="Why it declined; null unless outcome is 'decline'."
@@ -1019,8 +1022,8 @@ class OwnLlmKey(BaseModel):
     status: Literal["valid", "failed"]
     saved_at: datetime
     failed_at: datetime | None
-    failure: Literal["rejected", "no_credit"] | None = Field(
-        description="Why OpenRouter refused it: 401 rejected, 402 no_credit. Null while valid."
+    failure: Literal["rejected"] | None = Field(
+        description="Why OpenRouter refused it: 401 rejected. Null while valid."
     )
 
 

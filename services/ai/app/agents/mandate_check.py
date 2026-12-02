@@ -32,6 +32,7 @@ from app.core.logging import get_logger
 from app.llm import tracing
 from app.llm.base import (
     Caller,
+    CreditRefusedError,
     LLMBudgetExceededError,
     LLMError,
     LLMProvider,
@@ -75,6 +76,7 @@ SkipReason = Literal[
     "own_key_required",
     "own_key_failed",
     "safety_limit_reached",
+    "no_credit",
 ]
 
 #: Enough to name three conflicts; a check that writes more is not answering.
@@ -252,6 +254,8 @@ async def _check(llm: LLMProvider, agent: ScanAgent) -> CheckResult:
     except OwnKeyRequiredError as error:
         failed = error.refusal == "own_key_failed"
         return CheckResult("skipped", reason="own_key_failed" if failed else "own_key_required")
+    except CreditRefusedError:
+        return CheckResult("skipped", reason="no_credit")
     except LLMError as error:
         log.warning("agents.mandate_check_failed", agent_id=agent.agent_id, error=str(error))
         return CheckResult("skipped", reason="failed")

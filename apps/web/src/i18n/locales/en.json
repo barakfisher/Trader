@@ -915,7 +915,8 @@
       "no_model": "The assistant needs a model, and none is set up. An admin can choose one on the Admin page.",
       "cap_reached": "Your monthly safety limit on AI spending is reached. Questions work again on {{date}}, or when you raise the limit in Settings.",
       "own_key_failed": "OpenRouter refused your own API key, so this question wasn't answered. Settings says why; questions work again once you save a working key there.",
-      "own_key_required": "Questions are answered on your own OpenRouter API key, and none is saved. Add one in Settings to ask questions."
+      "own_key_required": "Questions are answered on your own OpenRouter API key, and none is saved. Add one in Settings to ask questions.",
+      "no_credit": "OpenRouter refused this question for lack of credit, so it wasn't answered. Add credit in OpenRouter, or raise the limit on the key; questions work again by themselves once it answers."
     },
     "declined": {
       "off_domain": "Outside what I cover",
@@ -1122,7 +1123,8 @@
         "budget_reached": "the agent's daily AI budget ran out.",
         "cap_reached": "your monthly safety limit on AI spending is reached.",
         "own_key_failed": "your own OpenRouter key stopped working.",
-        "own_key_required": "no OpenRouter key of your own is saved."
+        "own_key_required": "no OpenRouter key of your own is saved.",
+        "no_credit": "OpenRouter refused the call for lack of credit. Add credit in OpenRouter, or raise the limit on the key, first."
       },
       "refusals": {
         "not_expired": "Only an expired proposal, or one refused because the price moved too far from the agent's, can be re-checked.",
@@ -1193,7 +1195,7 @@
       "title": "Your OpenRouter key",
       "intro": "Your agent scans, questions and model-written explanations run on an OpenRouter API key of your own, paid from your OpenRouter account. This installation's key is not used for them. The key is checked with OpenRouter, stored encrypted, and never shown again: only its last four characters.",
       "introAdmin": "As the admin you have two keys. The installation's key pays for shared work - embeddings for the universe and the concept corpus - and for your own agent scans, questions and model-written explanations while no key of yours is saved here. Save a personal OpenRouter key and it pays for those instead, tracked apart from the installation and under your monthly safety limit below. The key is checked with OpenRouter, stored encrypted, and never shown again: only its last four characters.",
-      "limitHint": "To cap what your key spends, set a credit limit on the key in your OpenRouter account, or a monthly safety limit below. When OpenRouter refuses the key, scans and questions stop until you save it again.",
+      "limitHint": "To cap what your key spends, set a credit limit on the key in your OpenRouter account, or a monthly safety limit below. When the key runs out of credit, scans and questions stop and start again by themselves once you add credit or raise the limit. A key OpenRouter no longer accepts has to be replaced.",
       "label": "API key",
       "saved": "Key ending {{lastFour}}, saved {{date}}.",
       "save": "Save key",
@@ -1203,8 +1205,7 @@
       "removed": "Key removed. Scans and questions stop until you save a key.",
       "removedAdmin": "Key removed. Your calls run on the installation's key again.",
       "failed": {
-        "rejected": "OpenRouter stopped accepting your key ending {{lastFour}} on {{date}}. Scans and questions are stopped until you save a working key.",
-        "no_credit": "On {{date}} OpenRouter said your key ending {{lastFour}} has no credit left: your account ran out, or the key reached the credit limit set on it. Scans and questions are stopped until you add credit or raise the limit and save the key again."
+        "rejected": "OpenRouter stopped accepting your key ending {{lastFour}} on {{date}}. Scans and questions are stopped until you save a working key."
       },
       "unavailable": "This installation isn't set up to use your own key.",
       "unavailableAdmin": "This installation isn't set up to use a personal key, so your calls run on the installation's key.",
@@ -1726,7 +1727,8 @@
         "failed": "The scan failed; the scan below says why.",
         "cap_reached": "Stopped: your monthly safety limit on AI spending is reached. Scans run again on {{date}}.",
         "own_key_failed": "Stopped: OpenRouter refused your own API key. Settings says why; scans run again once you save a working key.",
-        "own_key_required": "Stopped: no OpenRouter key of your own is saved. Add one in Settings."
+        "own_key_required": "Stopped: no OpenRouter key of your own is saved. Add one in Settings.",
+        "no_credit": "Stopped: OpenRouter refused the call for lack of credit. Add credit in OpenRouter, or raise the limit on the key; the next scan tries again by itself."
       },
       "openProposal": "Review the proposal",
       "refusals": {
@@ -1802,7 +1804,8 @@
         "running": "Running",
         "cap_reached": "Safety limit",
         "own_key_failed": "Key refused",
-        "own_key_required": "No key"
+        "own_key_required": "No key",
+        "no_credit": "No credit"
       },
       "proposed": "{{side}} {{quantity}} {{symbol}}",
       "cost_one": "{{cost}} · {{count}} step",
@@ -1827,7 +1830,8 @@
       "notProposed": "Not proposed: {{problems}}",
       "capReached": "Stopped: your monthly safety limit on AI spending was reached. It resets on {{date}}.",
       "ownKeyFailed": "Stopped: OpenRouter refused your own API key during this scan. Settings says why.",
-      "ownKeyRequired": "Stopped: no OpenRouter key of your own was saved when this scan ran."
+      "ownKeyRequired": "Stopped: no OpenRouter key of your own was saved when this scan ran.",
+      "noCredit": "Stopped: OpenRouter refused the model call for lack of credit during this scan. Add credit in OpenRouter, or raise the limit on the key; nothing needs changing here, and the next scan tries again."
     },
     "sides": {
       "buy": "Buy",
@@ -2186,6 +2190,19 @@
     "reminderSafety_other": "Your safety limit will be reached in about {{count}} days at this week's pace.",
     "dismiss": "Dismiss for today"
   },
+  "creditOutage": {
+    "installation": {
+      "account": "OpenRouter is refusing the installation's API key: the account has no credit left. Scans, research and questions are stopped, and start again by themselves once credit is added.",
+      "key": "OpenRouter is refusing the installation's API key: the key reached its credit limit. Scans, research and questions are stopped, and start again by themselves once the limit is raised in OpenRouter.",
+      "workspace": "OpenRouter is refusing the installation's API key: the workspace's budget is spent. Scans, research and questions are stopped, and start again by themselves once the budget is raised in OpenRouter."
+    },
+    "own_key": {
+      "account": "OpenRouter is refusing your own API key: the account has no credit left. Scans, research and questions are stopped, and start again by themselves once credit is added.",
+      "key": "OpenRouter is refusing your own API key: the key reached its credit limit. Scans, research and questions are stopped, and start again by themselves once the limit is raised in OpenRouter.",
+      "workspace": "OpenRouter is refusing your own API key: the workspace's budget is spent. Scans, research and questions are stopped, and start again by themselves once the budget is raised in OpenRouter."
+    },
+    "since": "First refused {{age}}."
+  },
   "models": {
     "title": "Models",
     "intro": "Ask runs on the model you choose here. Explanations of findings run on the model chosen on the Main portfolio page, and each agent's on its Settings tab. Models come from OpenRouter's list, with their prices. Not chosen means the default for each use, the model it was tested on.",
@@ -2268,6 +2285,7 @@
       "no_model": "It stopped: no model could be called.",
       "own_key_required": "It stopped: there is no working API key of your own.",
       "own_key_failed": "It stopped: OpenRouter refused your saved API key.",
+      "no_credit": "It stopped: OpenRouter refused the call for lack of credit. Add credit in OpenRouter, or raise the limit on the key; the next run tries again by itself.",
       "safety_limit_reached": "It stopped: your monthly safety limit was reached.",
       "abandoned": "It was interrupted before it finished."
     },

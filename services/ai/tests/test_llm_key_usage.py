@@ -193,7 +193,7 @@ def test_a_working_key_is_read_and_never_echoed(
 
 @pytest.mark.parametrize(
     "saved",
-    [None, SavedKey("c0de", "failed", NOW, NOW, "no_credit")],
+    [None, SavedKey("c0de", "failed", NOW, NOW, "rejected")],
 )
 def test_no_key_or_a_refused_one_is_not_read(
     route: tuple[TestClient, _Reader, list[_Store]], saved: SavedKey | None

@@ -48,6 +48,11 @@ MICRO_USD_PER_USD = 1_000_000
 #: monthly cap sums only what the installation paid for.
 PaidBy = Literal["installation", "own_key"]
 
+#: Which of the provider's limits ran out when it refused a call for credit
+#: (`credit_refusal.py`): the account's balance, the credit limit set on the
+#: key, or the workspace's budget.
+CreditLimit = Literal["account", "key", "workspace"]
+
 
 def micro_usd_to_usd(micro_usd: int) -> Decimal:
     """Convert the internal accounting unit to a Decimal USD amount."""
@@ -391,16 +396,35 @@ class LLMRequestError(LLMError):
 
 
 class OwnKeyFailedError(LLMRequestError):
-    """OpenRouter refused the user's own saved key - revoked, or out of credit (D206).
+    """OpenRouter refused the user's own saved key as one it does not accept (D206).
 
     The key is marked failed before this is raised, so the user's next call is
     refused before it is made (`OwnKeyRequiredError`, D245) until they save a
     working key. Nothing is retried on the installation's key: the user is told
     their key stopped working, and a scan or an `/ask` reply ends as
-    `own_key_failed`.
+    `own_key_failed`. A refusal for lack of credit is not this: it is
+    `CreditRefusedError`, and the key stays as it is (D437).
     """
 
     paid_by: PaidBy = "own_key"
+
+
+class CreditRefusedError(LLMRequestError):
+    """The provider refused the call because no credit is left to pay for it (D435).
+
+    `limit` is which limit the provider named (`credit_refusal.py`): the
+    account's balance, the key's own credit limit, or the workspace's budget.
+    Raised for the installation's key and for a user's own alike, with
+    `paid_by` saying which. No retry can succeed until someone pays or raises
+    the limit, so a scan, a research run or an `/ask` reply ends as `no_credit`
+    and says so; the next piece of work simply tries again (D436).
+    """
+
+    def __init__(
+        self, provider: str, message: str, *, status_code: int, limit: CreditLimit
+    ) -> None:
+        super().__init__(provider, message, status_code=status_code)
+        self.limit = limit
 
 
 class LLMTimeoutError(LLMError):

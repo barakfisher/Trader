@@ -27,6 +27,8 @@ import {
   type ActionableRating,
   type AgentScanOutcome,
   type AssistantOutcome,
+  type CreditLimitKind,
+  type CreditOutageKey,
   type DigestReason,
   type EvidenceChecked,
   type LocalizedTexts,
@@ -568,6 +570,17 @@ export interface Messages {
     digestLine: (count: number) => string;
   };
 
+  /**
+   * D436: OpenRouter is refusing a key for lack of credit, said once when it
+   * starts and once when a call is answered again. `key` is whose key - the
+   * installation's, told to the admin, or the reader's own - and `limit` is
+   * which limit OpenRouter named, because the remedy differs.
+   */
+  creditOutage: {
+    started: (key: CreditOutageKey, limit: CreditLimitKind) => NoticeText;
+    ended: (key: CreditOutageKey) => NoticeText;
+  };
+
   narration: Record<RecordedNarrationState, NoticeText>;
   /** A state added to `NarrationState` without words here still says something true. */
   narrationFallback: NoticeText;
@@ -812,6 +825,7 @@ const en: Messages = {
         cap_reached: 'your monthly safety limit on AI spending was reached',
         own_key_failed: 'your own OpenRouter key was refused',
         own_key_required: 'no OpenRouter key of your own was saved',
+        no_credit: 'no OpenRouter credit was left to pay for it',
       },
       trade: (side, quantity, symbol) => `• ${side === 'buy' ? 'Buy' : 'Sell'} ${quantity} ${symbol}`,
       proposalNow: (state) => ` - ${state}`,
@@ -1004,6 +1018,8 @@ const en: Messages = {
         "OpenRouter refused your own API key, so this question wasn't answered. Settings says why; questions work again once you save a working key there.",
       own_key_required:
         'Questions are answered on your own OpenRouter API key, and none is saved. Add one in Settings to ask questions.',
+      no_credit:
+        "OpenRouter refused this question because no credit is left to pay for it. Questions work again as soon as credit is added to the OpenRouter account or the key's limit is raised; nothing needs changing here.",
     },
     tooLong: (limit) => `That question is too long. Ask it in at most ${limit} characters.`,
     stillAnswering: 'Still answering your last question. Send this one again when that answer arrives.',
@@ -1071,6 +1087,7 @@ const en: Messages = {
       cap_reached: 'your monthly safety limit on AI spending is reached.',
       own_key_failed: 'your own OpenRouter key stopped working.',
       own_key_required: 'no OpenRouter key of your own is saved.',
+      no_credit: 'no OpenRouter credit was left to pay for it.',
     },
     refusals: {
       not_expired: "Only an expired proposal, or one refused because the price moved too far from the agent's, can be re-checked.",
@@ -1128,6 +1145,33 @@ const en: Messages = {
       count === 1
         ? "A scheduled scan did not run; the agent's Decisions tab says why"
         : `${count} scheduled scans did not run; each agent's Decisions tab says why`,
+  },
+
+  creditOutage: {
+    started: (key, limit) => ({
+      headline: '⚠️ OpenRouter credit ran out',
+      explanation: `OpenRouter is refusing ${
+        key === 'installation' ? "the installation's API key" : 'your own API key'
+      } because ${
+        limit === 'account'
+          ? 'its account has no credit left'
+          : limit === 'key'
+            ? 'the credit limit set on the key is reached'
+            : "the workspace's budget is spent"
+      }. Scans, research and questions that run on it stop as "no credit". ${
+        limit === 'account'
+          ? 'Add credit to the OpenRouter account'
+          : limit === 'key'
+            ? "Raise the key's credit limit in OpenRouter"
+            : "Raise the workspace's budget in OpenRouter"
+      }; nothing needs changing here. Each scheduled run still tries once, so work resumes by itself once OpenRouter answers.`,
+    }),
+    ended: (key) => ({
+      headline: '✅ OpenRouter credit is back',
+      explanation: `A model call on ${
+        key === 'installation' ? "the installation's API key" : 'your own API key'
+      } was answered again, so scans, research and questions run as usual.`,
+    }),
   },
 
   narration: {
@@ -1425,6 +1469,7 @@ const he: Messages = {
         cap_reached: 'הגעת למגבלת הבטיחות החודשית שלך על הוצאה לבינה מלאכותית',
         own_key_failed: `מפתח ה־${ltr('OpenRouter')} שלך נדחה`,
         own_key_required: `לא היה שמור מפתח ${ltr('OpenRouter')} משלך`,
+        no_credit: `לא נשאר קרדיט ב־${ltr('OpenRouter')} כדי לשלם עליה`,
       },
       trade: (side, quantity, symbol) => `• ${side === 'buy' ? 'קנייה' : 'מכירה'} של ${ltr(quantity)} ${ltr(symbol)}`,
       proposalNow: (state) => ` - ${state}`,
@@ -1614,6 +1659,7 @@ const he: Messages = {
       no_model: 'העוזר צריך מודל, ולא הוגדר אחד. מנהל יכול לבחור מודל בדף הניהול.',
       own_key_failed: `${ltr('OpenRouter')} דחה את מפתח ה־${ltr('API')} שלכם, ולכן השאלה לא נענתה. בהגדרות מוסבר למה; אפשר לשאול שוב אחרי שתשמרו שם מפתח תקין.`,
       own_key_required: `השאלות נענות על מפתח ה־${ltr('API')} של ${ltr('OpenRouter')} שלכם, ולא נשמר מפתח. הוסיפו מפתח בהגדרות כדי לשאול שאלות.`,
+      no_credit: `${ltr('OpenRouter')} דחה את השאלה כי לא נשאר קרדיט לשלם עליה. אפשר לשאול שוב ברגע שיתווסף קרדיט לחשבון ה־${ltr('OpenRouter')} או שמגבלת המפתח תועלה; כאן לא צריך לשנות דבר.`,
     },
     tooLong: (limit) => `השאלה ארוכה מדי. נסחו אותה בעד ${ltr(limit)} תווים.`,
     stillAnswering: 'עדיין עונה על השאלה הקודמת. שלחו את זו שוב כשהתשובה תגיע.',
@@ -1681,6 +1727,7 @@ const he: Messages = {
       cap_reached: 'הגעת למגבלת הבטיחות החודשית שלך על הוצאה לבינה מלאכותית.',
       own_key_failed: `מפתח ה־${ltr('OpenRouter')} שלך הפסיק לעבוד.`,
       own_key_required: `לא שמרת מפתח ${ltr('OpenRouter')} משלך.`,
+      no_credit: `לא נשאר קרדיט ב־${ltr('OpenRouter')} כדי לשלם עליה.`,
     },
     refusals: {
       not_expired: 'אפשר לבדוק שוב רק הצעה שפג תוקפה, או הצעה שנדחתה כי המחיר זז רחוק מדי ממחיר הסוכן.',
@@ -1742,6 +1789,33 @@ const he: Messages = {
       count === 1
         ? 'סריקה מתוזמנת לא רצה; הסיבה בלשונית ההחלטות של הסוכן'
         : `${ltr(count)} סריקות מתוזמנות לא רצו; הסיבה בלשונית ההחלטות של כל סוכן`,
+  },
+
+  creditOutage: {
+    started: (key, limit) => ({
+      headline: `⚠️ נגמר הקרדיט ב־${ltr('OpenRouter')}`,
+      explanation: `${ltr('OpenRouter')} דוחה את ${
+        key === 'installation' ? `מפתח ה־${ltr('API')} של המערכת` : `מפתח ה־${ltr('API')} שלך`
+      } כי ${
+        limit === 'account'
+          ? 'לא נשאר קרדיט בחשבון שלו'
+          : limit === 'key'
+            ? 'המפתח הגיע למגבלת הקרדיט שהוגדרה לו'
+            : `תקציב ה־${ltr('workspace')} נוצל`
+      }. סריקות, מחקר ושאלות שרצים עליו נעצרים עם "אין קרדיט". ${
+        limit === 'account'
+          ? `צריך להטעין קרדיט בחשבון ה־${ltr('OpenRouter')}`
+          : limit === 'key'
+            ? `צריך להעלות את מגבלת הקרדיט של המפתח ב־${ltr('OpenRouter')}`
+            : `צריך להעלות את תקציב ה־${ltr('workspace')} ב־${ltr('OpenRouter')}`
+      }; כאן לא צריך לשנות דבר. כל ריצה מתוזמנת עדיין מנסה פעם אחת, ולכן העבודה תחזור מעצמה ברגע ש־${ltr('OpenRouter')} יענה.`,
+    }),
+    ended: (key) => ({
+      headline: `✅ הקרדיט ב־${ltr('OpenRouter')} חזר`,
+      explanation: `קריאה למודל על ${
+        key === 'installation' ? `מפתח ה־${ltr('API')} של המערכת` : `מפתח ה־${ltr('API')} שלך`
+      } נענתה שוב, ולכן סריקות, מחקר ושאלות רצים כרגיל.`,
+    }),
   },
 
   narration: {
