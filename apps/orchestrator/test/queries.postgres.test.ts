@@ -1379,6 +1379,74 @@ describe.skipIf(DATABASE_URL === '')('queries.ts against Postgres', async () => 
     });
   });
 
+  describe('the keys a scan is told it already stored', () => {
+    /**
+     * Thursday's close read on Monday night, the longest the market is shut in
+     * an ordinary year (Good Friday, or a Friday holiday). A scenario, not the
+     * window: the window is `KNOWN_DEDUPE_KEY_DAYS` and has to cover this.
+     */
+    const LONGEST_CLOSURE_DAYS = 4;
+
+    const stored = async (dedupeKey: string, daysAgo: number) => {
+      await queries.insertObservations([
+        {
+          userId: USER,
+          agentId: AGENT,
+          runId: null,
+          kind: 'price_move',
+          severity: 'info',
+          subjectKind: 'instrument',
+          subjectRef: 'instrument:WINDOW',
+          headline: 'h',
+          explanation: 'e',
+          evidence: {},
+          conceptRefs: [],
+          dedupeKey,
+          narrationSource: null,
+          fallbackReason: null,
+          localized: {},
+        },
+      ]);
+      // As the owner of the row would age: only `created_at` decides the window.
+      await getPool().query(
+        `UPDATE observations SET created_at = now() - make_interval(days => $2::int)
+          WHERE agent_id = $1 AND dedupe_key = $3`,
+        [AGENT, daysAgo, dedupeKey],
+      );
+    };
+
+    it('is wider than the longest closure', () => {
+      expect(queries.KNOWN_DEDUPE_KEY_DAYS).toBeGreaterThan(LONGEST_CLOSURE_DAYS);
+    });
+
+    it('still names a finding stored before a long weekend, so the scan does not narrate it again', async () => {
+      const key = `known-closure-${randomUUID()}`;
+      await stored(key, LONGEST_CLOSURE_DAYS);
+      expect(await queries.listRecentDedupeKeys(USER, AGENT)).toContain(key);
+    });
+
+    it('lets go of a finding older than the window', async () => {
+      const key = `known-old-${randomUUID()}`;
+      await stored(key, queries.KNOWN_DEDUPE_KEY_DAYS + 1);
+      expect(await queries.listRecentDedupeKeys(USER, AGENT)).not.toContain(key);
+    });
+
+    it('keeps the newest keys when there are more than the request may carry', async () => {
+      const newer = `known-newer-${randomUUID()}`;
+      const older = `known-older-${randomUUID()}`;
+      await stored(older, 2);
+      await stored(newer, 1);
+      const pool = getPool();
+      // Nothing else of this agent's is newer than these two.
+      await pool.query(
+        `DELETE FROM observations WHERE agent_id = $1 AND created_at > now() - interval '36 hours'
+            AND dedupe_key <> $2`,
+        [AGENT, newer],
+      );
+      expect(await queries.listRecentDedupeKeys(USER, AGENT, queries.KNOWN_DEDUPE_KEY_DAYS, 1)).toEqual([newer]);
+    });
+  });
+
   describe('agent scope (Stage 1, PR 2)', () => {
     it("never shows a simulated agent's rows as the real portfolio's, or the reverse", async () => {
       const pool = getPool();

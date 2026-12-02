@@ -4,7 +4,63 @@ Written for a session that has never seen the conversation that built this. The 
 the reasoning behind it is not, and that is what this file is for. Maintained per
 [CLAUDE.md](../CLAUDE.md) "Session management & memory".
 
-Updated: 2026-11-24 - **Re-check a trade whose price moved too far (#407, D431-D433, VERSION 0.0.17, no
+Updated: 2026-12-02 - **A week of production runs was read, and the first of four repairs from it: a scan is
+sent a week of dedupe keys, not two days (#408, D434, VERSION 0.0.18, no migration). Not deployed.**
+- **The reading (production at `a443fc5`, 0.0.17, head `0091`, the user's account, SELECT only, 2026-11-25 to
+  12-02).** #407 is deployed, whatever the entry below says. All 2,736 runs finished. What it found:
+  - **A narration loop every weekend** (this PR). From Sunday 23:43 UTC to Monday 22:43 every 30-minute scan
+    sent the same 10 prompts to the model, 47 times each, and stored none: 470 of that day's 481 narration
+    calls. Since 2026-11-01: 2,056 repeated calls, about $0.96, most of what narration has cost.
+  - **The provider's key reached its total limit** (OpenRouter, HTTP 403, 2026-11-25 21:19 UTC until at least
+    11-27 23:13). Research rated 2 of 22 and then 0 of 22 and both runs say `done` / `ok` with no reason; all 9
+    agent scans of 11-27 failed, three attempts a slot. What the user was told: a "narration unavailable" line
+    in the digest of 11-26 22:58 UTC, 25 hours in, and the first push about scans 43 hours in.
+  - **Research re-rates holdings that did not change:** 55 re-ratings since 11-23 changed 2 (OUST and IREN, hold
+    to sell). It is the largest spend, about $0.47 a market day.
+  - **Scans that call no tool:** Warren's 3 real scans and George's 2 of 12-01 ended `no_trade` at 0 steps, about
+    $0.04 each. George wrote that he had checked no stock. The briefing offers the day's movers and both
+    dismiss them. Phase C's subject; nothing new to build.
+  - **`portfolio_scan` is `degraded` on every run since 2026-10-31**, only because no target weights are set.
+  - **Three approvals for the open were refused `price_far_from_agent`** (11-24, 11-25) and the user entered
+    all three by hand. Re-check (#407) reached production on 11-26 and nothing has been refused since, so it
+    is still unexercised.
+- **Phase A's three "done when" are met, read the same day:** no agent-scan answer refused in the 9 real scans;
+  all 22 holdings rated across the runs of 11-30 and 12-01; George's proposal of 11-30 21:29 UTC, held by quiet
+  hours, was pushed at 05:13 UTC (07:13 in Israel) and approved at 07:22.
+- **What this PR changed:** `listRecentDedupeKeys` reads `KNOWN_DEDUPE_KEY_DAYS` (7) and at most
+  `KNOWN_DEDUPE_KEYS_MAX` (5,000) keys, newest first. No Python change. Measured: 51 keys in 7 days on the
+  primary agent, 98 in its busiest week.
+- **Lesson - a window of time over data that stands still.** Decision 3 already said a repeat must cost a hash
+  and not a model call, and counted the same waste. The window that served it was sized by the clock ("a couple
+  of days"), while the key's day is the market's and does not advance while the market is shut. Nothing failed:
+  the insert refused each row, the run said `suppressed: 10`, and the only trace was `llm_calls`. A count kept
+  as "the honest measure of how repetitive the scan is" needs someone to read it; the reading that found this
+  was a weekly one, by hand.
+- **Not verified:** nothing on production. After a deploy, the Monday after a weekend should show no narration
+  prompt sent twice (`llm_calls`, `purpose = 'narration'`, grouped by `md5(prompt)`); the next loop would begin
+  Sunday 2026-12-06 about 23:13 UTC. Production's container logs were not read; the other user's rows were not
+  read. The ledger showed about $12 spent when OpenRouter said $10.04 of $10.00: not explained (an earlier
+  key, or a price table that overstates).
+- **The plan the user approved (2026-12-02), one PR at a time off `main`, each asked for:**
+  1. This one.
+  2. **A key the provider refuses stops at once and is reported at once.** A status of 401, 402 or 403 is not a
+     passing fault: research stops at its first refused call with a new stop, `provider_refused`, shown on the
+     Research page; `AgentScanResponse` gains `failure`, and a scheduled scan that met it is not retried, so
+     the existing give-up notice goes out on the first attempt. The scan's stored error keeps the status and
+     drops the provider's body, which today reaches the user on the agent's page with the key's management URL
+     and spend in it. A wire model changes; no migration. `bf-security-reviewer` after it.
+  3. **A scheduled research run that stopped so tells the user, and its `runs` row says `degraded`.** The
+     orchestrator marks the row `ok` when the AI service answers 202 and never learns how the run ended. The
+     digest counts every `run` notice as a scan that gave up; it has to tell research apart.
+  4. **Target weights nobody set are not a degradation** (`portfolioScan.ts`, where `targets` is already known
+     to be empty). An unpriced holding and a short history still are.
+  Not built, and why: research's cadence is phase D's "agreed age", the user's decision, asked after PR 3; a
+  warning before the key's limit is a new capability with questions of its own (`key_usage.py` already reads
+  `limit_remaining` for a user's own key); an operational notice raised in quiet hours waits for the next
+  digest, up to a day, and is recorded here only.
+- **This is the fifth merge since the handoff of #403** (#404 to #407, and this). Start a new session for PR 2.
+
+Earlier: 2026-11-24 - **Re-check a trade whose price moved too far (#407, D431-D433, VERSION 0.0.17, no
 migration). Not deployed.**
 - **What the user asked and chose, one question at a time:** after an approval is refused because the price is
   more than 3% from the agent's (D47), a *Re-check* button asks the agent whether the trade still holds at the
@@ -7729,6 +7785,23 @@ Settings, because a collapsed row's height depends on the sizing rule (the user,
     - **Debt:** the open's refusal message and a refused Approve's message are not recorded in
       `telegram_proposal_messages`, so a close from another surface leaves their buttons; a tap on them is
       refused by the server. A web approval likewise leaves the old Telegram buttons (D427's open follow-up).
+434. **A scan is sent a week of the feed's dedupe keys, newest first and at most what the request may carry**
+    (#408, 2026-12-02). `KNOWN_DEDUPE_KEY_DAYS` is 7 and `KNOWN_DEDUPE_KEYS_MAX` is 5,000, the `max_length` of
+    `known_dedupe_keys`; a test reads `openapi.json` so the two cannot part. A key is the finding's kind,
+    subject, severity and the day of its data, so a finding on a newer day or at another severity has a new
+    key, and a wider window can hide nothing: a key that matches would be refused on insert anyway. The longest closure of an ordinary year is
+    four days (Thursday's close read on Monday night); the test names that case and asserts the constant
+    covers it.
+    - *Rejected:* two days, as it was. Friday's keys left the window on Sunday night and every scan until
+      Monday's close narrated the same findings again: 2,056 model calls in a month whose answers the insert
+      refused.
+    - *Rejected:* the AI service reading `observations` to decide what is known. It owns the schema and could,
+      but the orchestrator writes those rows, and what is "already stored" would then be decided in two
+      services for a result one constant gives here.
+    - *Rejected:* no bound on age, only on count. The primary agent stores about 50 keys a week; five thousand
+      of them sent every half hour is a request a hundred times larger for findings no scan can produce again.
+    - **Left open:** a holding whose newest price is older than the window is narrated again each scan. Not
+      seen on production; it would show in `llm_calls` the same way.
 
 ## Bugs that cost real time, and the lesson from each
 
@@ -9076,6 +9149,15 @@ after `APP_DB_PASSWORD=traders_app scripts/migrate.py` against `traders_ci` - as
 grant tests fail for the wrong reason.
 
 ## Where to go next
+
+### Next session: the weekly reading's repairs, PR 2 (written 2026-12-02)
+
+**State:** #408 (D434) is on `main` once merged and is not deployed; production and compose run `a443fc5`
+(0.0.17, head `0091`). No grant is open: every commit, merge and deploy is asked for, compose first.
+
+**Next:** ask the user whether to deploy #408 before Sunday 2026-12-06 (the next weekend loop), then whether to
+start PR 2 of the plan at the top of this file: a key the provider refuses stops a run at once and is reported
+at once. After PR 3, one question for the user: how old a research rating may get before it is rated again.
 
 ### Next session: the phone view's PR 2 (written 2026-11-05)
 

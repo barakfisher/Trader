@@ -152,24 +152,47 @@ export function listActiveUsersAnalysedInstruments(): Promise<AnalysedInstrument
 }
 
 /**
+ * How far back the feed's dedupe keys are sent to a scan (D434).
+ *
+ * A key buckets by the day of the observed data, and that day stands still
+ * while the market is shut: Friday's close is still the newest price on Monday
+ * night. At two days the keys of Friday's findings left the window on Sunday
+ * night, and every scan until Monday's close paid a model to narrate them
+ * again, only for the insert to refuse the row. A week covers the longest
+ * closure of an ordinary year with days to spare.
+ */
+export const KNOWN_DEDUPE_KEY_DAYS = 7;
+
+/**
+ * The most keys one scan request may carry: `max_length` of
+ * `known_dedupe_keys` in `services/ai/app/models.py`. One more and the AI
+ * service refuses the whole scan.
+ */
+export const KNOWN_DEDUPE_KEYS_MAX = 5000;
+
+/**
  * Dedupe keys the feed already holds, for the scan to skip before narrating.
  *
- * Bounded by age rather than count: a key buckets by the day of the observed
- * data, so anything older than a couple of days can no longer collide with a
- * finding the next scan produces. Sending the whole history would grow the
- * request without changing a single decision.
+ * Bounded by age: a key older than the window can only meet a finding whose
+ * newest price is older than the window too. Missing one costs a model call
+ * and never a duplicate row, because `(agent_id, dedupe_key)` is unique for
+ * good. Bounded by count as well, newest first, so the request is never
+ * refused for its length.
  */
 export async function listRecentDedupeKeys(
   userId: string,
   agentId: string,
-  days = 2,
+  days = KNOWN_DEDUPE_KEY_DAYS,
+  limit = KNOWN_DEDUPE_KEYS_MAX,
 ): Promise<string[]> {
   const rows = await query<{ dedupe_key: string }>(
     `SELECT dedupe_key
        FROM observations
       WHERE user_id = $1 AND agent_id = $2
-        AND created_at > now() - ($3 || ' days')::interval`,
-    [userId, agentId, String(days)],
+        AND created_at > now() - ($3 || ' days')::interval
+      ORDER BY created_at DESC
+      LIMIT $4`,
+    [userId, agentId, String(days), limit],
   );
   return rows.map((row) => row.dedupe_key);
 }

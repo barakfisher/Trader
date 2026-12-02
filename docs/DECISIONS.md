@@ -444,3 +444,4 @@ while this file is out of date.
 | 431 | A pending trade refused because the price moved too far from the agent's can be re-checked, once |
 | 432 | A moved price's re-check closes the old proposal whatever it decides |
 | 433 | Where Re-check appears |
+| 434 | A scan is sent a week of the feed's dedupe keys, newest first and at most what the request may carry |
