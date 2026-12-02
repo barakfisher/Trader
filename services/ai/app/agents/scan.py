@@ -575,7 +575,7 @@ def _outcome_for(stop: LoopStop) -> ScanOutcome:
     if isinstance(stop.cause, OwnKeyFailedError):
         return "own_key_failed"
     if isinstance(stop.cause, CreditRefusedError):
-        # Whoever's key it was: paying fixes it, a retry does not (D435).
+        # Whoever's key it was: paying fixes it, a retry does not (D436).
         return "no_credit"
     return stop.end if stop.end != "answer" else "failed"
 

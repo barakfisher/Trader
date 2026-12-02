@@ -354,7 +354,7 @@ async def test_a_credit_refusal_stops_the_run_at_its_first_call(
 
     run_id, _ = await _run(loaded, agent, llm)
 
-    # D435: one refused call, not one for every holding, and the run says why.
+    # D436: one refused call, not one for every holding, and the run says why.
     run, ratings = _rows(loaded, run_id)
     assert (run.status, run.error) == ("done", STOP_NO_CREDIT)
     assert ratings == [] and len(llm.prompts) == 1

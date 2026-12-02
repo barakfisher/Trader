@@ -1,4 +1,4 @@
-"""Whether a key is out of credit right now, learned from the calls themselves (D436).
+"""Whether a key is out of credit right now, learned from the calls themselves (D437).
 
 **An outage is a stretch of refusals for credit on one key**: it opens with the
 first call the provider refuses for credit (`CreditRefusedError`) and closes

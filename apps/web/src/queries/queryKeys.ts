@@ -53,7 +53,7 @@ export const queryKeys = {
   /** The user's own OpenRouter key, as its last four and its state (D206). */
   ownLlmKey: ['settings', 'llm-key'] as const,
   keySpend: ['settings', 'llm-usage'] as const,
-  /** The keys OpenRouter is refusing for lack of credit now (D436). */
+  /** The keys OpenRouter is refusing for lack of credit now (D437). */
   creditOutages: ['settings', 'credit-outages'] as const,
   modelChoices: ['settings', 'llm-models'] as const,
   research: ['research'] as const,

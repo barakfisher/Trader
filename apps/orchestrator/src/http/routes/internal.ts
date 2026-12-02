@@ -311,7 +311,7 @@ async function runForInstallation(context: Context, request: RunRequest): Promis
       // After the expiries, so a proposal whose time ran out overnight is not
       // announced: a trade held by quiet hours or a mute that has ended (D420).
       const heldAnnounced = await announceHeldTradeProposals(context.get('notifier'));
-      // A key OpenRouter is refusing for credit, or answers again (D436): said
+      // A key OpenRouter is refusing for credit, or answers again (D437): said
       // here too, because a notice held by quiet hours waits for a sweep.
       const creditNotices = await announceCreditOutages(context.get('notifier'));
       return done(runId, 'ok', { expired, research, assistantSuperseded, heldAnnounced, creditNotices });

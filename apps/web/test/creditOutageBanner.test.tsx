@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * The banner for a key OpenRouter is refusing for lack of credit (D436): which
+ * The banner for a key OpenRouter is refusing for lack of credit (D437): which
  * key and which limit, on every screen, for as long as the outage is open - and
  * nothing at all when no key is refused.
  */
@@ -51,7 +51,7 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe('the credit outage banner (D436)', () => {
+describe('the credit outage banner (D437)', () => {
   it.each(CREDIT_LIMIT_KINDS)("names the user's own key and the %s limit that ran out", async (limit) => {
     serve([{ key: 'own_key', limit, since: SINCE }]);
     renderAt('/research');

@@ -90,7 +90,7 @@ STOP_BUDGET = "budget_reached"
 STOP_TIME = "time_limit"
 STOP_HOLDINGS = "holdings_limit"
 STOP_NO_MODEL = "no_model"
-#: The provider refused a call for lack of credit (D435): the run stops at that
+#: The provider refused a call for lack of credit (D436): the run stops at that
 #: call. On 2026-11-25 a run went on to all 22 holdings and was refused 22 times.
 STOP_NO_CREDIT = "no_credit"
 #: How a failed holding's problem begins: its call, its sources, or an answer

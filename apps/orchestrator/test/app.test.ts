@@ -602,7 +602,7 @@ describe('API', () => {
     expect(queries.listActiveUsersAnalysedInstruments).toHaveBeenCalled();
   });
 
-  it('asks at every proposal sweep which credit notices are owed, so a held one goes out (D436)', async () => {
+  it('asks at every proposal sweep which credit notices are owed, so a held one goes out (D437)', async () => {
     const response = await app.request('/internal/runs', {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-internal-key': 'internal-test-key' },

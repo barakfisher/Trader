@@ -1,4 +1,4 @@
-"""Credit outages: a refusal for lack of credit has a name, a record and a notice (D435-D437).
+"""Credit outages: a refusal for lack of credit has a name, a record and a notice (D436-D438).
 
 Found on production 2026-12-02: OpenRouter refused every call from 2026-11-25
 21:19 UTC for two days ("Key limit exceeded (total limit)", HTTP 403). Only 402
@@ -19,7 +19,7 @@ Telegram message came 43 hours later and said only that a model call had failed.
 - **`notifications.ref_kind`** gains `credit_outage` and `credit_restored`: the
   message that an outage started and the one that it ended, each pointing at
   the outage's row.
-- **`user_llm_keys.failure` loses `no_credit`** (D437). A key that is out of
+- **`user_llm_keys.failure` loses `no_credit`** (D438). A key that is out of
   credit is no longer marked failed: its next call simply tries again, so a
   top-up is enough. A key marked that way before this migration is made valid
   again; if it is still out of credit its next call opens an outage.

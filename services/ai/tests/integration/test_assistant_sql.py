@@ -985,7 +985,7 @@ async def test_a_credit_refusal_is_an_outcome_and_is_not_asked_again(
     llm = ScriptedLLM(refused)
     turn = await _ask(loaded, account, llm, "How is my portfolio?")
 
-    # D435: said as its own outcome, and a second call would be refused the same way.
+    # D436: said as its own outcome, and a second call would be refused the same way.
     assert turn.outcome == "no_credit"
     assert turn.text == NO_REPLY_TEXT["no_credit"]
     assert len(llm.sent) == 1

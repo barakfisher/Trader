@@ -278,7 +278,7 @@ export async function runSlotAttempt(job: SlotAttemptJob, deps: AttemptDeps): Pr
       return;
     }
     // Everything else is the slot's answer - a refused answer, a spent budget or cap, a
-    // refused own key (D69, D207) and a key with no credit left (D436): retrying the slot
+    // refused own key (D69, D207) and a key with no credit left (D437): retrying the slot
     // would not change any of them. On 2026-11-27 a refusal for credit was `failed`, and
     // three slots made nine attempts an hour apart to hear the same answer.
     const spent =

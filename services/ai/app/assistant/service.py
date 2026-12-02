@@ -358,7 +358,7 @@ async def _converse(
             turn.outcome = "own_key_failed"
             return
         if isinstance(stop.cause, CreditRefusedError):
-            # Not repaired either: a second call is refused the same way (D435).
+            # Not repaired either: a second call is refused the same way (D436).
             turn.outcome = "no_credit"
             return
         if stop.end != "answer" or stop.reply is None:

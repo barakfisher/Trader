@@ -212,7 +212,7 @@ async def test_a_check_is_an_agent_call_on_the_agents_budget() -> None:
         ),
         (_agent(), OwnKeyRequiredError("own_key_required"), "own_key_required"),
         (_agent(), OwnKeyRequiredError("own_key_failed"), "own_key_failed"),
-        # Out of credit, on whoever's key: it says so, and is not "failed" (D435).
+        # Out of credit, on whoever's key: it says so, and is not "failed" (D436).
         (
             _agent(),
             CreditRefusedError("stub", "HTTP 402", status_code=PAYMENT_REQUIRED, limit="account"),

@@ -1,5 +1,5 @@
 """A call the provider refused for lack of credit: recognised, recorded as an
-outage, and never a reason to mark a key (D435-D437).
+outage, and never a reason to mark a key (D436-D438).
 
 The refusal bodies are OpenRouter's own wording, as recorded on production
 (2026-11-25, the key's limit) and in the assistant eval (2026-10-12, the
@@ -214,7 +214,7 @@ async def test_a_ledger_that_cannot_be_written_never_fails_the_call() -> None:
         await CreditOutageProvider(_Provider(_refusal()), broken).complete(system=None, user="q")
 
 
-# -- a user's own key is not marked for it (D437) ---------------------------------
+# -- a user's own key is not marked for it (D438) ---------------------------------
 
 
 class _Store:

@@ -48,7 +48,7 @@ const rootRoute = createRootRoute({
       <AppBar />
       {/* D246: from five days before the key runs out, once a day until dismissed. */}
       <SpendReminder />
-      {/* D436: OpenRouter is refusing a key for lack of credit, so nothing runs. */}
+      {/* D437: OpenRouter is refusing a key for lack of credit, so nothing runs. */}
       <CreditOutageBanner />
       {/* D264: this sign-in cancelled the account's deletion. */}
       <DeletionCancelledBanner />

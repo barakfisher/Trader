@@ -403,21 +403,21 @@ class OwnKeyFailedError(LLMRequestError):
     working key. Nothing is retried on the installation's key: the user is told
     their key stopped working, and a scan or an `/ask` reply ends as
     `own_key_failed`. A refusal for lack of credit is not this: it is
-    `CreditRefusedError`, and the key stays as it is (D437).
+    `CreditRefusedError`, and the key stays as it is (D438).
     """
 
     paid_by: PaidBy = "own_key"
 
 
 class CreditRefusedError(LLMRequestError):
-    """The provider refused the call because no credit is left to pay for it (D435).
+    """The provider refused the call because no credit is left to pay for it (D436).
 
     `limit` is which limit the provider named (`credit_refusal.py`): the
     account's balance, the key's own credit limit, or the workspace's budget.
     Raised for the installation's key and for a user's own alike, with
     `paid_by` saying which. No retry can succeed until someone pays or raises
     the limit, so a scan, a research run or an `/ask` reply ends as `no_credit`
-    and says so; the next piece of work simply tries again (D436).
+    and says so; the next piece of work simply tries again (D437).
     """
 
     def __init__(

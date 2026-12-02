@@ -65,7 +65,7 @@ vi.mock('../src/db/queries.js', () => ({
   // The give-up alert's ledger (D298): every claim wins unless a test says otherwise.
   claimNotification: vi.fn(async () => ({ id: 'n-1' })),
   settleNotification: vi.fn(async () => undefined),
-  // No credit outage is waiting to be announced unless a test says so (D436).
+  // No credit outage is waiting to be announced unless a test says so (D437).
   listCreditOutageNoticesDue: vi.fn(async () => []),
 }));
 
@@ -327,7 +327,7 @@ describe('one attempt', () => {
     expect(channel.send).toHaveBeenCalledTimes(1);
   });
 
-  it('takes a refusal for credit as the answer, and says why at once (D436)', async () => {
+  it('takes a refusal for credit as the answer, and says why at once (D437)', async () => {
     // On 2026-11-27 this outcome was `failed`: three slots, nine attempts, one vague message.
     const OUTAGE = {
       outage_id: 'c0000000-0000-0000-0000-000000000001',

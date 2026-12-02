@@ -1,5 +1,5 @@
 /**
- * Credit outages (`llm_credit_outages`, migration 0092, D436): a key OpenRouter
+ * Credit outages (`llm_credit_outages`, migration 0092, D437): a key OpenRouter
  * is refusing for lack of credit, from its first refused call to the first one
  * answered. The AI service writes the rows, from the calls themselves
  * (`app/llm/credit_outage.py`); here they are read, to show them and to tell

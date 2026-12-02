@@ -29,7 +29,7 @@ reply ends as `own_key_failed`, narration falls back to its template. From the
 next call on the user has no working key, so every call is refused until they
 save one that works.
 
-**A key with no credit left is not marked** (D437, revising D207 and D211): the
+**A key with no credit left is not marked** (D438, revising D207 and D211): the
 call fails with `CreditRefusedError`, as it does on the installation's key, and
 the next call tries again, so a top-up is enough and nothing has to be saved
 again. Until 2026-12 a 402 marked the key `no_credit` and stopped everything
@@ -74,7 +74,7 @@ log = get_logger("llm.own_key")
 
 #: How OpenRouter says a key is unusable: 401, a key it does not accept.
 #: Anything else is about this call, not the key - a timeout, a 5xx, a 429, and a
-#: refusal for credit too (D437), which paying fixes with the same key.
+#: refusal for credit too (D438), which paying fixes with the same key.
 KeyFailure = Literal["rejected"]
 KEY_FAILURES: dict[int, KeyFailure] = {401: "rejected"}
 

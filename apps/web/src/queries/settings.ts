@@ -60,7 +60,7 @@ export const CREDIT_OUTAGES_REFETCH_MS = 5 * 60_000;
 
 /**
  * The keys this user's work runs on that OpenRouter is refusing for lack of
- * credit now (D436): their own, and for the admin the installation's too. One
+ * credit now (D437): their own, and for the admin the installation's too. One
  * read of this app's own table, so it is asked on every screen.
  */
 export function useCreditOutagesQuery(enabled: boolean) {

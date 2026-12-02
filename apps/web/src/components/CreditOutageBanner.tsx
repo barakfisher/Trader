@@ -8,7 +8,7 @@ import { useStore } from '../stores/context.tsx';
 
 /**
  * A key OpenRouter is refusing for lack of credit, said under the top bar on
- * every screen for as long as it lasts (D436): which key, which limit ran out,
+ * every screen for as long as it lasts (D437): which key, which limit ran out,
  * and what to do about it. It is the reason scans, research and questions end
  * as "no credit", so it is not dismissed: it goes when OpenRouter answers a call
  * again, which is also when the "credit is back" message is sent.

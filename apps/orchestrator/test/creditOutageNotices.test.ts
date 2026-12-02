@@ -1,5 +1,5 @@
 /**
- * The two notices of a credit outage (D436): OpenRouter started refusing a key
+ * The two notices of a credit outage (D437): OpenRouter started refusing a key
  * for lack of credit, and it answers again. The database is mocked; which
  * outages are owed a notice is SQL, pinned in queries.postgres.test.ts.
  */

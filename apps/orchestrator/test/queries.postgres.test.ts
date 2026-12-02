@@ -4173,7 +4173,7 @@ describe.skipIf(DATABASE_URL === '')('queries.ts against Postgres', async () => 
     });
   });
 
-  describe('credit outages (migration 0092, D436)', () => {
+  describe('credit outages (migration 0092, D437)', () => {
     /** A second account, made the admin here: the one who hears about the installation's key. */
     const ADMIN = randomUUID();
     /** A third, disabled: never told anything. */

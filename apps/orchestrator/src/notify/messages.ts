@@ -571,7 +571,7 @@ export interface Messages {
   };
 
   /**
-   * D436: OpenRouter is refusing a key for lack of credit, said once when it
+   * D437: OpenRouter is refusing a key for lack of credit, said once when it
    * starts and once when a call is answered again. `key` is whose key - the
    * installation's, told to the admin, or the reader's own - and `limit` is
    * which limit OpenRouter named, because the remedy differs.

@@ -260,7 +260,7 @@ describe("the user's own OpenRouter key (D206, D245)", () => {
     expect(screen.queryByText(/installation's account/)).toBeNull();
   });
 
-  it('says a key out of credit comes back by itself, and only a refused one is replaced (D437)', async () => {
+  it('says a key out of credit comes back by itself, and only a refused one is replaced (D438)', async () => {
     serve({ spend: MONTH }, { available: true, key: SAVED_KEY });
     renderSettings();
 

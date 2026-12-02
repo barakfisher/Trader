@@ -182,7 +182,7 @@ export function registerSettingsRoutes(app: Hono<AppEnv>): void {
   });
 
   // The keys this user's work runs on that OpenRouter is refusing for credit now
-  // (D436): their own, and for the admin the installation's too. The banner on
+  // (D437): their own, and for the admin the installation's too. The banner on
   // every screen reads this; nothing here is about anybody else's key.
   app.get('/settings/credit-outages', async (context) => {
     const rows = await listOpenCreditOutages(currentUserId(context));

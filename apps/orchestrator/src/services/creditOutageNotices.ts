@@ -1,6 +1,6 @@
 /**
  * Tell the people a credit outage concerns: once when OpenRouter starts
- * refusing a key for lack of credit, once when it answers again (D436).
+ * refusing a key for lack of credit, once when it answers again (D437).
  *
  * Found on production 2026-12-02: the installation's key was refused from
  * 2026-11-25 21:19 UTC. The first Telegram message came 43 hours later, after a

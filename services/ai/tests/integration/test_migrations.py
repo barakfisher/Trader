@@ -108,7 +108,7 @@ KNOWN_REFUSALS: dict[str, tuple[str, str]] = {
         "DELETE FROM agent_scans WHERE outcome = 'own_key_required'; "
         "DELETE FROM assistant_messages WHERE outcome = 'own_key_required'",
     ),
-    # A refusal for lack of credit has no name in 0091's outcomes (D435).
+    # A refusal for lack of credit has no name in 0091's outcomes (D436).
     "0092_credit_outages": (
         "no_credit rows exist",
         "DELETE FROM agent_scans WHERE outcome = 'no_credit'; "

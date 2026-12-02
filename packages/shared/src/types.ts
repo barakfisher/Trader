@@ -169,7 +169,7 @@ export interface InstructionsCheckResult {
     | 'no_model'
     | 'failed'
     | PayerRefusal
-    /** OpenRouter refused the check's call because no credit was left (D435). */
+    /** OpenRouter refused the check's call because no credit was left (D436). */
     | 'no_credit'
     | null;
   conflicts: InstructionsConflict[];
@@ -296,7 +296,7 @@ export type AgentScanOutcome =
   | 'own_key_failed'
   /** The user has no working key of their own, and nothing falls back (D245). */
   | 'own_key_required'
-  /** OpenRouter refused a call because no credit was left, on whoever's key (D435). */
+  /** OpenRouter refused a call because no credit was left, on whoever's key (D436). */
   | 'no_credit';
 
 /** One scan, as a row of the *Decisions* tab (D50). */
@@ -1977,12 +1977,12 @@ export const PAYER_REFUSALS = ['own_key_required', 'own_key_failed', 'safety_lim
 /**
  * Why OpenRouter refused a saved key: 401 `rejected` (D207). A key that is out
  * of credit is not refused as a key: its calls end as `no_credit` and the next
- * one tries again (D437).
+ * one tries again (D438).
  */
 export type OwnLlmKeyFailure = 'rejected';
 
 /**
- * Whose key OpenRouter is refusing for lack of credit (D436): the
+ * Whose key OpenRouter is refusing for lack of credit (D437): the
  * installation's, which only the admin is told about, or the reader's own.
  */
 export type CreditOutageKey = 'installation' | 'own_key';

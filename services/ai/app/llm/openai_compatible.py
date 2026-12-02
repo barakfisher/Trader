@@ -442,7 +442,7 @@ class OpenAICompatibleProvider:
                         # provider's own message is read (credit_refusal.py).
                         limit = credit_limit_refused(status, whole)
                         if limit is not None:
-                            # Out of credit, by whichever limit (D435): its own
+                            # Out of credit, by whichever limit (D436): its own
                             # error, so the caller can say why and not retry.
                             # The message is what a scan stores and the agent's
                             # page shows, so it carries the status and the limit

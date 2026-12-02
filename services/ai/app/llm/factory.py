@@ -79,7 +79,7 @@ def build_llm(
     so a refused call is recorded too.
 
     Given `credit_outages`, a call refused for lack of credit opens that key's
-    outage and an answered one closes it (D436, `credit_outage.py`): outside
+    outage and an answered one closes it (D437, `credit_outage.py`): outside
     the payer gate, which is what says whose key a call ran on.
     """
     if prices is None:
