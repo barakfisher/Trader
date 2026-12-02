@@ -445,6 +445,7 @@ while this file is out of date.
 | 432 | A moved price's re-check closes the old proposal whatever it decides |
 | 433 | Where Re-check appears |
 | 434 | A scan is sent a week of the feed's dedupe keys, newest first and at most what the request may carry |
-| 435 | A call the provider refuses for lack of credit is one cause, `no_credit`, on either key |
-| 436 | One attempt a run; an outage is a row a refused call opens and an answered call closes; two notices, held by quiet hours and sent when they end |
-| 437 | A user's own key is not marked failed for lack of credit; its next call tries again |
+| 435 | Drift skipped because no targets are set does not make a scan `degraded` |
+| 436 | A call the provider refuses for lack of credit is one cause, `no_credit`, on either key |
+| 437 | One attempt a run; an outage is a row a refused call opens and an answered call closes; two notices, held by quiet hours and sent when they end |
+| 438 | A user's own key is not marked failed for lack of credit; its next call tries again |

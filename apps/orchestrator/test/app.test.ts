@@ -876,9 +876,14 @@ describe('API', () => {
     );
   });
 
-  it('marks a scan degraded when a rule declined to run', async () => {
+  it('marks a scan degraded when a rule could not look at what it was given', async () => {
     // "Nothing was found" and "we could not look" must not report the same way.
     vi.mocked(queries.insertObservations).mockResolvedValueOnce({ created: 0, suppressed: 0, inserted: [] });
+    // Targets are set, as they must be for the AI service to give this reason:
+    // with none it never reaches the pricing check.
+    vi.mocked(queries.listTargetWeights).mockResolvedValueOnce([
+      { instrument_id: 'instrument-aapl', symbol: 'AAPL', name: 'Apple Inc.', weight: '1.0000' },
+    ]);
     scanStats = { drift_skipped_reason: '1 of 1 holdings could not be priced (AAPL)' };
     app = buildApp();
     const response = await app.request('/internal/runs', {
@@ -889,6 +894,58 @@ describe('API', () => {
     const body = (await response.json()) as { status: string; result: { skipped: string[] } };
     expect(body.status).toBe('degraded');
     expect(body.result.skipped[0]).toContain('allocation drift');
+  });
+
+  it('does not call a scan degraded because nobody set target weights, and still says drift was not checked (D435)', async () => {
+    vi.mocked(queries.insertObservations).mockResolvedValueOnce({ created: 0, suppressed: 0, inserted: [] });
+    const reason = 'no target weights configured';
+    scanStats = { drift_skipped_reason: reason };
+    app = buildApp();
+    const response = await app.request('/internal/runs', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-internal-key': 'internal-test-key' },
+      body: JSON.stringify({ kind: 'portfolio_scan', userId: USER.id }),
+    });
+    const body = (await response.json()) as { status: string; result: { skipped: string[]; degraded: boolean } };
+    expect(body.status).toBe('ok');
+    expect(body.result.degraded).toBe(false);
+    expect(body.result.skipped).toEqual([`allocation drift: ${reason}`]);
+  });
+
+  it('is still degraded with no targets set when a holding has no price', async () => {
+    // The AI service says only that there are no targets (it checks that first),
+    // so the valuation is all that reports the unpriced holding.
+    vi.mocked(queries.insertObservations).mockResolvedValueOnce({ created: 0, suppressed: 0, inserted: [] });
+    resetConfigForTests();
+    app = createApp(
+      loadConfig(ENV),
+      createFakeAi({
+        scanStats: { drift_skipped_reason: 'no target weights configured' },
+        unpriceable: [holdingRow.symbol],
+      }),
+    );
+    const response = await app.request('/internal/runs', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-internal-key': 'internal-test-key' },
+      body: JSON.stringify({ kind: 'portfolio_scan', userId: USER.id }),
+    });
+    const body = (await response.json()) as { status: string; result: { priced: number; holdings: number } };
+    expect(body.result.priced).toBeLessThan(body.result.holdings);
+    expect(body.status).toBe('degraded');
+  });
+
+  it('is still degraded with no targets set when a rule lacked the history it needs', async () => {
+    vi.mocked(queries.insertObservations).mockResolvedValueOnce({ created: 0, suppressed: 0, inserted: [] });
+    scanStats = { drift_skipped_reason: 'no target weights configured', insufficient_history: ['AAPL'] };
+    app = buildApp();
+    const response = await app.request('/internal/runs', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-internal-key': 'internal-test-key' },
+      body: JSON.stringify({ kind: 'portfolio_scan', userId: USER.id }),
+    });
+    const body = (await response.json()) as { status: string; result: { skipped: string[] } };
+    expect(body.status).toBe('degraded');
+    expect(body.result.skipped).toHaveLength(2);
   });
 
   it('requires a session to read the observations feed', async () => {

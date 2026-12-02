@@ -5,7 +5,10 @@ the reasoning behind it is not, and that is what this file is for. Maintained pe
 [CLAUDE.md](../CLAUDE.md) "Session management & memory".
 
 Updated: 2026-12-02 - **Credit alerts, PR 1 of 2: a call refused for lack of credit says so, stops the run at
-once and tells the user at once (#410, D436-D438, VERSION 0.0.19, migration `0092`). Not deployed.**
+once and tells the user at once (#410, D436-D438, VERSION 0.0.20, migration `0092`). Not deployed.**
+- **Numbered twice.** This work was written as D434-D436, then D435-D437, and each time another session's PR
+  merged first with the same number (#408, #409). The numbers here are the third set; a note or a commit
+  message that says otherwise is older.
 - **What the user asked (the same day as the reading below, in another session):** a warning before the
   OpenRouter credit ends, and when a run did fail for lack of credit, the reason and not only "failed". Two
   PRs. This one is the second half: the refusal. **PR 2 is the warning ahead** and is not started.
@@ -25,13 +28,16 @@ once and tells the user at once (#410, D436-D438, VERSION 0.0.19, migration `009
   management address and its spend, and reached the agent's page). Orchestrator: no retry of a `no_credit`
   slot, `creditOutageNotices.ts`, `GET /settings/credit-outages`. Web: the banner, and "no credit" wording on
   the Decisions tab, a manual scan, Ask, a re-check and the Research page, in both languages.
-- **How this meets the plan below.** It is the credit half of that plan's PR 2, under other names: outcome and
-  stop `no_credit`, not `provider_refused` and `AgentScanResponse.failure`. **Left of PR 2:** a 401, and a 403
-  that is not about credit, on the installation's key are still tried three times and reported as "failed",
-  and their stored error still carries the provider's body. **PR 3 is untouched:** the scheduled research's
-  `runs` row still says `ok`, and nothing tells the user a research run stopped; for credit the outage notice
-  now does. And the plan's "an operational notice raised in quiet hours waits for the digest" no longer holds
-  for these two notices (D437); it still holds for the others.
+- **How this meets the weekly reading's plan (two entries down).** The user left that plan's PRs 2 and 3 to
+  this work (the entry below). This PR is the credit half of its PR 2, under other names: outcome and stop
+  `no_credit`, not `provider_refused` and `AgentScanResponse.failure`. **Still owed from that plan, and nobody
+  else's now:** a 401, and a 403 that is not about credit, on the installation's key are still tried three
+  times and reported as "failed", and their stored error still carries the provider's body onto the agent's
+  page; the digest still counts every `run` notice as a scan that gave up; the scheduled research's `runs` row
+  still says `ok`, and nothing tells the user a research run stopped (for credit the outage notice now does).
+  The user has not been asked where these go: into PR 2 here, or a PR of their own. And the plan's "an
+  operational notice raised in quiet hours waits for the digest" no longer holds for these two notices (D437);
+  it still holds for the others.
 - **Not verified:** nothing on production or compose, and no real refusal from OpenRouter (the tests hold the
   two recorded bodies). No Telegram message was sent. The banner was looked at against a fixture server, not
   the stack: desktop and 375 px, English and Hebrew. The Decisions tab's "No credit" chip and the Research
@@ -41,8 +47,51 @@ once and tells the user at once (#410, D436-D438, VERSION 0.0.19, migration `009
 - **The user's own steps, not done when this was written:** top up the OpenRouter account; create a personal
   key with a monthly limit and save it in Settings.
 
+
+Earlier the same day - **#408 is deployed, the plan from the weekly reading is down to two repairs, and
+the second is here: target weights nobody set no longer mark a scan `degraded` (#409, D435, VERSION 0.0.19, no
+migration). Not deployed.**
+- **#408 is merged (`ecb82fe`) and deployed, compose first and then production, 2026-12-02 about 09:57 UTC**, on
+  the user's word ("merge and deploy when CI is green"; CI was 5 of 5). Both databases backed up first; both at
+  `ecb82fe`, 0.0.18, head `0091`. Read on production four hours later (13:57 UTC): all 60 runs since the deploy
+  finished, none failed; the user's first portfolio scan found 23 findings and knew all 23, and no narration
+  call was made in those four hours.
+  The orchestrator's log held warnings only (its level is the word `"warn"`, not a number: a grep for
+  `"level":50` finds nothing whatever happened, which is how the weekly reading's log check came back empty).
+  That does not show the loop is gone: a weekday never had it.
+- **The plan changed the same day: PRs 2 and 3 of the entry below are not this plan's any more.** Another
+  session (branch `claude/credit-alerts-failure-reporting-8d9672`) was already designing the same ground with
+  the user, one question at a time: a warning before the provider's credit ends, a credit refusal that is final
+  for its run, one notice when the outage starts, held past quiet hours as a trade proposal is. The user chose
+  to leave both to that work, so two sessions do not write the same files. What this reading found and that
+  work should take: the scan's stored error carries the provider's body, and the agent's page shows it to the
+  user with the key's management URL and spend in it (`AgentDecisions.tsx`); the digest counts every `run`
+  notice as a scan that gave up; research's `runs` row is `ok` from the 202 and never learns how the run ended.
+  That branch numbers its decisions after this PR's.
+- **What this PR changed:** `runPortfolioScan` already reads the user's targets, so it knows when drift was
+  skipped for having none. That skip stays in `skipped` and no longer sets `degraded`; a holding without a
+  price, drift skipped with targets set, and a series too short still do. One existing test gave the AI
+  service's "could not be priced" reason with no targets, a pair the service cannot produce (it checks for
+  targets first); the test now sets a target. DESIGN.md's "skips are reported as loudly as findings" is
+  reworded to say which skips degrade a run. The orchestrator reads no reason text, so the rule rests on the
+  AI service giving an account without targets that one reason whatever else is wrong with it:
+  `test_drift_skip_reason.py` holds it there, and a scan with no targets and an unpriced holding is tested to
+  stay `degraded` through the valuation.
+- **Measured (production, the user's account):** every `portfolio_scan` since 2026-10-31 is `degraded`, 353 of
+  353 in the week read, each for this reason alone.
+- **Not verified:** nothing on production; after a deploy the user's `portfolio_scan` rows should read `ok`
+  with the reason still in `stats.skipped`. The admin's runs table, the only screen that shows the status, was
+  not looked at on a running UI: no web file changed.
+- **Still owed from the reading:** on Monday 2026-12-07, no narration prompt sent twice between Sunday about
+  23:13 UTC and Monday's close; and one question for the user, how old a research rating may get before it is
+  rated again (55 re-ratings changed 2).
+- **Seen, not touched:** in 24 local runs of `queries.postgres.test.ts`, "exports the user's own rows ... and
+  never a secret" failed once. The likely cause is the four-letter secret `abcd` turning up inside a random
+  UUID in the export. It can turn CI's Postgres job red at random.
+- **Six merges since the handoff of #403; it was due at five.** This entry is that handoff. Start a new session.
+
 Earlier the same day - **A week of production runs was read, and the first of four repairs from it: a scan is
-sent a week of dedupe keys, not two days (#408, D434, VERSION 0.0.18, no migration). Not deployed.**
+sent a week of dedupe keys, not two days (#408, D434, VERSION 0.0.18, no migration). Deployed since (above).**
 - **The reading (production at `a443fc5`, 0.0.17, head `0091`, the user's account, SELECT only, 2026-11-25 to
   12-02).** #407 is deployed, whatever the entry below says. All 2,736 runs finished. What it found:
   - **A narration loop every weekend** (this PR). From Sunday 23:43 UTC to Monday 22:43 every 30-minute scan
@@ -7841,6 +7890,18 @@ Settings, because a collapsed row's height depends on the sizing rule (the user,
       of them sent every half hour is a request a hundred times larger for findings no scan can produce again.
     - **Left open:** a holding whose newest price is older than the window is narrated again each scan. Not
       seen on production; it would show in `llm_calls` the same way.
+435. **Drift skipped because no targets are set does not make a scan `degraded`** (#409, 2026-12-02). The skip
+    is still written to the run's `skipped`. `degraded` is for a rule that was asked to look and could not: a
+    holding without a price, drift skipped with targets set, a price series too short.
+    - *Rejected:* as it was, any skip degrades the run (DESIGN.md: "skips are reported as loudly as findings").
+      On an account that never set targets every scan was `degraded`, 48 a day since 2026-10-31, so the status
+      said nothing on the day a holding really went unpriced. The skip is as loud as before where it is read,
+      in `skipped`.
+    - *Rejected:* matching the AI service's reason text ("no target weights configured"). The orchestrator
+      already holds the targets it sent, and a reworded sentence in another service would bring the old
+      behaviour back without a failing test.
+    - *Rejected:* a third status for "ran, with a rule not configured". `runs.status` is a check constraint
+      and the admin's table; a migration and a colour for a fact `skipped` already states.
 436. **A call the provider refuses for lack of credit is one cause, `no_credit`, on either key** (#410, the
     user, 2026-12-02). OpenRouter says it three ways: HTTP 402 when the account's balance is gone, 403 "Key limit
     exceeded" when the key reached the limit set on it, 403 "Workspace ... budget ... exceeded" for a workspace's
@@ -9268,16 +9329,19 @@ spend in 7 days uses the amount thresholds only; a non-admin sees nothing about 
 another provider is skipped. Not built, by agreement: topping up, pausing runs on a reading, a workspace's
 budget (it cannot be read ahead).
 
-**Then** the weekly reading's plan, at the entry below this one's: what is left of its PR 2, then PR 3 and 4.
+**Ask the user first** where the rest of the weekly reading's refused-key work goes (the top of this file
+lists it): into PR 2 here, or a PR of its own. It was left to this work and is nobody else's.
 
-### Next session: the weekly reading's repairs, PR 2 (written 2026-12-02)
+### Next session: after the weekly reading (written 2026-12-02)
 
-**State:** #408 (D434) is on `main` once merged and is not deployed; production and compose run `a443fc5`
-(0.0.17, head `0091`). No grant is open: every commit, merge and deploy is asked for, compose first.
+**State:** #408 (D434) is deployed to compose and production (`ecb82fe`, 0.0.18, head `0091`). #409 (D435) is
+on `main` once merged and is not deployed. No grant is open: every commit, merge and deploy is asked for,
+compose first.
 
-**Next:** ask the user whether to deploy #408 before Sunday 2026-12-06 (the next weekend loop), then whether to
-start PR 2 of the plan at the top of this file: a key the provider refuses stops a run at once and is reported
-at once. After PR 3, one question for the user: how old a research rating may get before it is rated again.
+**Next, each on the user's word:** deploy #409. On Monday 2026-12-07 read production for a narration prompt
+sent twice (the top of this file says how). Ask the user the one open question from the reading: how old a
+research rating may get before it is rated again. The refused-key and credit work belongs to the session on
+`claude/credit-alerts-failure-reporting-8d9672`; do not start it from the plan in the entry of 2026-12-02.
 
 ### Next session: the phone view's PR 2 (written 2026-11-05)
 

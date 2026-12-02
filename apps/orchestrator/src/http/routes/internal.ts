@@ -401,7 +401,8 @@ async function runForUser(
       );
       // A scan that found nothing is a legitimate outcome, but one that could
       // not look properly is not the same thing - hence 'degraded' rather than
-      // 'ok' whenever a rule declined to run or a holding could not be priced.
+      // 'ok' whenever a rule could not look or a holding could not be priced.
+      // Drift with no targets set had nothing to look at, and is 'ok' (D435).
       return done(runId, scan.degraded ? 'degraded' : 'ok', scan);
     }
 
