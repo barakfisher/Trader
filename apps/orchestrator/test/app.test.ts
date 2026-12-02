@@ -781,6 +781,21 @@ describe('API', () => {
     expect(fakeAi.lastScanRequest).toMatchObject({ user_id: USER.id });
   });
 
+  it('tells the scan which findings the feed already holds, read with the window and the cap as they stand (D434)', async () => {
+    vi.mocked(queries.listRecentDedupeKeys).mockResolvedValueOnce(['price_move:known']);
+    const response = await app.request('/internal/runs', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-internal-key': 'internal-test-key' },
+      body: JSON.stringify({ kind: 'portfolio_scan', userId: USER.id }),
+    });
+    expect(response.status).toBe(200);
+    expect((fakeAi.lastScanRequest as { known_dedupe_keys?: unknown } | null)?.known_dedupe_keys).toEqual([
+      'price_move:known',
+    ]);
+    // No third argument: a caller that passed its own days or limit would leave the constants unused.
+    expect(queries.listRecentDedupeKeys).toHaveBeenLastCalledWith(USER.id, await queries.primaryAgentId(USER.id));
+  });
+
   it('records live quotes for the market benchmarks and hands them to the scan (decision 149)', async () => {
     vi.mocked(queries.findInstrumentsBySymbols).mockResolvedValueOnce([
       { id: 'i-BTC', symbol: 'BTC-USD', name: 'Bitcoin', asset_class: 'crypto', exchange: null, currency: 'USD' },
