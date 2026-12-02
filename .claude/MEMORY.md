@@ -5,7 +5,7 @@ the reasoning behind it is not, and that is what this file is for. Maintained pe
 [CLAUDE.md](../CLAUDE.md) "Session management & memory".
 
 Updated: 2026-12-02 - **Credit alerts, PR 1 of 2: a call refused for lack of credit says so, stops the run at
-once and tells the user at once (#409, D435-D437, VERSION 0.0.19, migration `0092`). Not deployed.**
+once and tells the user at once (#410, D435-D437, VERSION 0.0.19, migration `0092`). Not deployed.**
 - **What the user asked (the same day as the reading below, in another session):** a warning before the
   OpenRouter credit ends, and when a run did fail for lack of credit, the reason and not only "failed". Two
   PRs. This one is the second half: the refusal. **PR 2 is the warning ahead** and is not started.
@@ -7841,7 +7841,7 @@ Settings, because a collapsed row's height depends on the sizing rule (the user,
       of them sent every half hour is a request a hundred times larger for findings no scan can produce again.
     - **Left open:** a holding whose newest price is older than the window is narrated again each scan. Not
       seen on production; it would show in `llm_calls` the same way.
-435. **A call the provider refuses for lack of credit is one cause, `no_credit`, on either key** (#409, the
+435. **A call the provider refuses for lack of credit is one cause, `no_credit`, on either key** (#410, the
     user, 2026-12-02). OpenRouter says it three ways: HTTP 402 when the account's balance is gone, 403 "Key limit
     exceeded" when the key reached the limit set on it, 403 "Workspace ... budget ... exceeded" for a workspace's
     budget. Only 402 was read, and only on a user's own key (D207). The outage of 2026-11-25 was the 403, on the
@@ -7863,7 +7863,7 @@ Settings, because a collapsed row's height depends on the sizing rule (the user,
     - **The scheduled research's `runs` row still says `ok`.** It records that the run was started; the
       `research_runs` row is the one that ends `done` with stop `no_credit`, and the page reads that one.
 436. **One attempt a run; an outage is a row a refused call opens and an answered call closes; two notices,
-    held by quiet hours and sent when they end** (#409, the user's answers, 2026-12-02).
+    held by quiet hours and sent when they end** (#410, the user's answers, 2026-12-02).
     `llm_credit_outages` (0092) has at most one open row a key; `user_id` NULL is the installation's key.
     `CreditOutageProvider` writes it from inside the provider chain, so every caller is covered and none knows.
     The orchestrator takes `no_credit` as the slot's answer (no second and third attempt; the run is
@@ -7891,7 +7891,7 @@ Settings, because a collapsed row's height depends on the sizing rule (the user,
     - **Debt:** narration's fallback still records `provider_error`, so `narrationWatch` can send its
       "templates" notice beside this one. Embeddings are outside this chain. The instruction check says only
       "couldn't check right now".
-437. **A user's own key is not marked failed for lack of credit; its next call tries again** (#409, the
+437. **A user's own key is not marked failed for lack of credit; its next call tries again** (#410, the
     user, 2026-12-02; revises D207 and D211). 0092 makes every key marked `no_credit` valid again and narrows
     `user_llm_keys.failure` to `rejected`. A 401 still marks the key, and that one has to be replaced.
     - *Why:* a mark stopped the key until the user saved it again, so a top-up was not enough and nothing said
@@ -9252,7 +9252,7 @@ grant tests fail for the wrong reason.
 
 ### Next session: credit alerts, PR 2 - the warning ahead (written 2026-12-02)
 
-**State:** PR 1 (#409, D435-D437, `0092`) is on `main` once merged and is not deployed. No grant is open:
+**State:** PR 1 (#410, D435-D437, `0092`) is on `main` once merged and is not deployed. No grant is open:
 every commit, merge and deploy is asked for, compose first. `0092` has to be walked over a copy of the live
 database before it is merged, and `alembic heads` read on a fresh `main`.
 
