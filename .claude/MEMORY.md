@@ -6,7 +6,7 @@ the reasoning behind it is not, and that is what this file is for. Maintained pe
 
 Updated: 2026-12-03 - **The refused-key leftovers of the weekly reading: no provider body is stored or shown,
 a non-credit refusal stops at once and is said, and a scheduled research run that stopped is marked and, when
-the user must act, told (#414, D443-D446, VERSION 0.0.22, migration `0094`). Not merged, not deployed.**
+the user must act, told (#414, D443-D446, VERSION 0.0.22, migration `0094`). Merged as 62cbc39 and deployed to compose and production on 2026-12-03.**
 - **The user's answers, one question at a time (2026-12-03):** (1) the provider bodies already stored are
   rewritten by a migration; (2) a 401 or a non-credit 403 ends the scan and its slot gives up at once through
   the existing give-up notice, research stops at the first, no outage row; (3) research tells only the stops
@@ -36,13 +36,20 @@ the user must act, told (#414, D443-D446, VERSION 0.0.22, migration `0094`). Not
   typecheck; orchestrator Postgres tests as `traders_app` (172), as CI runs them. An independent security
   review; its findings are fixed here. The scans tab and the Research page were looked at against a fixture API (not
   the stack), English at desktop, Hebrew at 375 px.
+- **Deployed, compose first (2026-12-03, each on the user's word):** each database backed up, then `0094`
+  walked up, down and up over a copy before the live one was touched.
+  - *Compose:* the copy held 41 `llm_calls` bodies and none naming the address: 31 became `HTTP 400: the
+    provider returned an error` and 10 `HTTP 403: no credit left (workspace limit)`. Compose has no research
+    attempts, so the settle sweep has not been seen acting there.
+  - *Production:* the dump was restored into a scratch database on `traders-eval-ci` (`pg_restore
+    --no-owner --no-privileges`) and walked there, so the server was untouched until the deploy. It held
+    exactly the 127 rows measured; all became `no credit left (key limit)`. After `prod-deploy.sh`: head
+    `0094`, no body and no `openrouter.ai` address in the four tables, 73 scans and 432 notifications as
+    before.
+  - The owner's password for a hand-run `alembic` walk on compose is in `.env.owner`, not `.env` (D300).
 - **Not verified:** no real 401 from OpenRouter (the tests hold made-up bodies with the same parts), no
-  Telegram message sent, `0094` not yet walked over a copy of compose's or production's database - that is
-  the first step of the deploy, before either is touched.
-- **The deploy, when the user says so, compose first:** back up; walk `0094` up, down, up over a copy; deploy;
-  then `SELECT count(*) FROM agent_scans WHERE error ~ 'openrouter.ai/'` (and the same on `llm_calls`,
-  `runs.stats::text`, `research_ratings.problems::text`) must be 0. The next scheduled research run's
-  attempt should gain `stats.researchStatus` within 15 minutes of the run's end.
+  Telegram message sent, and the research sweep not yet seen settling a real run: the next scheduled research
+  run's attempt on production should gain `stats.researchStatus` within 15 minutes of the run's end.
 
 Earlier: 2026-12-03 - **Credit alerts, PR 2 of 2: the warning ahead. Every key's credit is read hourly and a
 low one is said before any call is refused (#412, D439-D442, VERSION 0.0.21, migration `0093`). Merged as
@@ -9536,11 +9543,12 @@ grant tests fail for the wrong reason.
 
 ### Next session: after the refused-key leftovers (written 2026-12-03)
 
-**State:** #414 (D443-D446, `0094`, 0.0.22) is the top of this file: open, not merged, not deployed. No
-grant is open: every merge and deploy is asked for, compose first, and `0094` walked over a copy of each
-database before it is touched (the top entry says what to read after).
+**State:** #414 (D443-D446, `0094`, 0.0.22) is the top of this file, merged and deployed to compose and
+production on 2026-12-03. No grant is open: every merge and deploy is asked for, compose first.
 
-**Next, each on the user's word:** merge and deploy #414. Still open from #412, not this work's: a personal
+**Next, each on the user's word:** check that production's next scheduled research attempt was settled
+(`SELECT status, stats->>'researchStatus', stats->>'stop' FROM runs WHERE kind = 'research' ORDER BY
+started_at DESC LIMIT 3`). Still open from #412, not this work's: a personal
 key OpenRouter refuses (401) but still marked `valid` keeps the hourly `credit_watch` run `degraded` (compose
 has one); a non-admin whose key sits on the installation's OpenRouter account sees that account's balance;
 `account_ref` is a plain SHA-256, not an HMAC. On Monday 2026-12-07, the narration loop check (the entry of
