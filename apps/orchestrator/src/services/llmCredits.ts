@@ -17,5 +17,20 @@ export function toAdminLlmCredits(body: LlmCreditsResponse): AdminLlmCreditsResp
           remainingUsd: body.credits.remaining_usd,
         }
       : null,
+    // The last hourly reading of the installation's key (D442), as the warning computed it.
+    watch: body.watch
+      ? {
+          readAt: body.watch.read_at,
+          outcome: body.watch.outcome,
+          keyLimitMicroUsd: body.watch.key_limit_micro_usd,
+          keyRemainingMicroUsd: body.watch.key_remaining_micro_usd,
+          accountRemainingMicroUsd: body.watch.account_remaining_micro_usd,
+          remainingMicroUsd: body.watch.remaining_micro_usd,
+          binding: body.watch.binding,
+          paceMicroUsdPerDay: body.watch.pace_micro_usd_per_day,
+          paceBasis: body.watch.pace_basis,
+          daysLeft: body.watch.days_left,
+        }
+      : null,
   };
 }

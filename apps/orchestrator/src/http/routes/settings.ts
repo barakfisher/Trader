@@ -26,6 +26,7 @@ import { z } from 'zod';
 import {
   UI_LANGUAGES,
   type CreditOutagesResponse,
+  type CreditWarningsResponse,
   type MonthlySpendResponse,
   type ObservationSeverity,
   type KeySpendResponse,
@@ -42,12 +43,14 @@ import {
 import {
   getMonthlySpend,
   listOpenCreditOutages,
+  listOpenCreditWarnings,
   getOrCreateUserSettings,
   replaceUserSettings,
   setSafetyLimit,
   setUserModel,
   type UserSettingsRow,
 } from '../../db/queries.js';
+import { toCreditWarnings } from '../../services/creditWarnings.js';
 import { AiServiceError, type OwnLlmKeyState } from '@traders/shared/ai';
 
 import { keySpendOf } from '../../services/keySpend.js';
@@ -192,6 +195,16 @@ export function registerSettingsRoutes(app: Hono<AppEnv>): void {
         limit: row.limit_kind,
         since: row.started_at.toISOString(),
       })),
+    };
+    return context.json(body);
+  });
+
+  // The keys this user's work runs on whose credit is running low (D440, D441):
+  // the banner's warning ahead, before any call is refused. Same audience as
+  // the outages above: their own key, and for the admin the installation's.
+  app.get('/settings/credit-warnings', async (context) => {
+    const body: CreditWarningsResponse = {
+      warnings: toCreditWarnings(await listOpenCreditWarnings(currentUserId(context))),
     };
     return context.json(body);
   });

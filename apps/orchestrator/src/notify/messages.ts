@@ -29,6 +29,9 @@ import {
   type AssistantOutcome,
   type CreditLimitKind,
   type CreditOutageKey,
+  type CreditWarningBinding,
+  type CreditWarningKey,
+  type CreditWarningLevel,
   type DigestReason,
   type EvidenceChecked,
   type LocalizedTexts,
@@ -580,6 +583,19 @@ export interface Messages {
     started: (key: CreditOutageKey, limit: CreditLimitKind) => NoticeText;
     ended: (key: CreditOutageKey) => NoticeText;
   };
+
+  /**
+   * D440, D441: the warning ahead. `remaining` is already money in this
+   * language's format; `days` a number at the last week's pace, or null when
+   * nothing is being spent.
+   */
+  creditWarning: (
+    level: CreditWarningLevel,
+    key: CreditWarningKey,
+    binding: CreditWarningBinding,
+    remaining: string,
+    days: string | null,
+  ) => NoticeText;
 
   narration: Record<RecordedNarrationState, NoticeText>;
   /** A state added to `NarrationState` without words here still says something true. */
@@ -1173,6 +1189,23 @@ const en: Messages = {
       } was answered again, so scans, research and questions run as usual.`,
     }),
   },
+
+  creditWarning: (level, key, binding, remaining, days) => ({
+    headline: level === 2 ? '🚨 OpenRouter credit is almost gone' : '⚠️ OpenRouter credit is running low',
+    explanation: `${
+      key === 'installation'
+        ? "The installation's API key has"
+        : key === 'own_key'
+          ? 'Your own API key has'
+          : "Your own API key and the installation's share one OpenRouter account, which has"
+    } ${remaining} left${days === null ? '' : `, about ${days} days at the last 7 days' pace`} (${
+      binding === 'account' ? "the account's balance" : 'the credit limit set on the key'
+    }). ${
+      binding === 'account' ? 'Add credit to the OpenRouter account' : "Raise the key's credit limit in OpenRouter"
+    } before it runs out: then scans, research and questions stop as "no credit" until it is ${
+      binding === 'account' ? 'topped up' : 'raised'
+    }.`,
+  }),
 
   narration: {
     narrating: {
@@ -1817,6 +1850,26 @@ const he: Messages = {
       } נענתה שוב, ולכן סריקות, מחקר ושאלות רצים כרגיל.`,
     }),
   },
+
+  creditWarning: (level, key, binding, remaining, days) => ({
+    headline:
+      level === 2 ? `🚨 הקרדיט ב־${ltr('OpenRouter')} כמעט נגמר` : `⚠️ הקרדיט ב־${ltr('OpenRouter')} עומד להיגמר`,
+    explanation: `${
+      key === 'installation'
+        ? `למפתח ה־${ltr('API')} של המערכת נשארו`
+        : key === 'own_key'
+          ? `למפתח ה־${ltr('API')} שלך נשארו`
+          : `מפתח ה־${ltr('API')} שלך ומפתח המערכת חולקים חשבון ${ltr('OpenRouter')} אחד, ונשארו בו`
+    } ${ltr(remaining)}${days === null ? '' : `, בערך ${ltr(days)} ימים בקצב של 7 הימים האחרונים`} (${
+      binding === 'account' ? 'היתרה בחשבון' : 'מגבלת הקרדיט שהוגדרה למפתח'
+    }). ${
+      binding === 'account'
+        ? `כדאי להטעין קרדיט בחשבון ה־${ltr('OpenRouter')}`
+        : `כדאי להעלות את מגבלת הקרדיט של המפתח ב־${ltr('OpenRouter')}`
+    } לפני שייגמר: אחרי זה סריקות, מחקר ושאלות נעצרים עם "אין קרדיט" עד ש${
+      binding === 'account' ? 'יוטען' : 'המגבלה תועלה'
+    }.`,
+  }),
 
   narration: {
     narrating: {

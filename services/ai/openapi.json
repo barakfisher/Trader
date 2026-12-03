@@ -890,6 +890,70 @@
         "title": "ConceptSection",
         "type": "object"
       },
+      "CreditWatchResponse": {
+        "description": "One hourly `credit_watch` run (D439-D441).",
+        "properties": {
+          "closed": {
+            "description": "Warnings closed: a top-up, or a key no longer there.",
+            "title": "Closed",
+            "type": "integer"
+          },
+          "deleted": {
+            "description": "Readings past their retention.",
+            "title": "Deleted",
+            "type": "integer"
+          },
+          "keys": {
+            "description": "Keys there were to read.",
+            "title": "Keys",
+            "type": "integer"
+          },
+          "opened": {
+            "description": "Warnings opened.",
+            "title": "Opened",
+            "type": "integer"
+          },
+          "read": {
+            "title": "Read",
+            "type": "integer"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "status": {
+            "enum": [
+              "done",
+              "unavailable"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "unreadable": {
+            "description": "Keys OpenRouter could not be read for; the run is degraded.",
+            "title": "Unreadable",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "status",
+          "keys",
+          "read",
+          "unreadable",
+          "opened",
+          "closed",
+          "deleted"
+        ],
+        "title": "CreditWatchResponse",
+        "type": "object"
+      },
       "DailyClosePoint": {
         "description": "One day of an instrument's stored series, as the analysis rules read it.",
         "properties": {
@@ -1290,6 +1354,139 @@
         "title": "InstrumentUniverse",
         "type": "object"
       },
+      "LlmCreditWatch": {
+        "description": "The installation's key's last scheduled credit reading (D439, D442). Money in micro-USD.",
+        "properties": {
+          "account_remaining_micro_usd": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Remaining Micro Usd"
+          },
+          "binding": {
+            "anyOf": [
+              {
+                "enum": [
+                  "account",
+                  "key"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Binding"
+          },
+          "days_left": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A decimal string; null when nothing was spent or the read failed.",
+            "title": "Days Left"
+          },
+          "key_limit_micro_usd": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when the key has no limit.",
+            "title": "Key Limit Micro Usd"
+          },
+          "key_remaining_micro_usd": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key Remaining Micro Usd"
+          },
+          "outcome": {
+            "description": "'unreadable': OpenRouter could not be read, and every figure is null.",
+            "enum": [
+              "ok",
+              "unreadable"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "pace_basis": {
+            "anyOf": [
+              {
+                "enum": [
+                  "readings",
+                  "calls"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "'readings': the usage the readings saw grow; 'calls': this app's own calls.",
+            "title": "Pace Basis"
+          },
+          "pace_micro_usd_per_day": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pace Micro Usd Per Day"
+          },
+          "read_at": {
+            "format": "date-time",
+            "title": "Read At",
+            "type": "string"
+          },
+          "remaining_micro_usd": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The lower of the key's and the account's.",
+            "title": "Remaining Micro Usd"
+          }
+        },
+        "required": [
+          "read_at",
+          "outcome",
+          "key_limit_micro_usd",
+          "key_remaining_micro_usd",
+          "account_remaining_micro_usd",
+          "remaining_micro_usd",
+          "binding",
+          "pace_micro_usd_per_day",
+          "pace_basis",
+          "days_left"
+        ],
+        "title": "LlmCreditWatch",
+        "type": "object"
+      },
       "LlmCredits": {
         "description": "The provider account's balance in USD, decimals as strings.",
         "properties": {
@@ -1331,6 +1528,17 @@
           "provider": {
             "title": "Provider",
             "type": "string"
+          },
+          "watch": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LlmCreditWatch"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The last hourly reading of the key; null before the first."
           }
         },
         "required": [
@@ -3874,6 +4082,56 @@
         "summary": "Installation Key Test",
         "tags": [
           "installation"
+        ]
+      }
+    },
+    "/llm/credit-watch": {
+      "post": {
+        "description": "The hourly read of every key's credit (D439-D441), answered when done.\n\nThe installation's key when the provider is OpenRouter, and every valid\nsaved personal key (those are OpenRouter's by construction, D206). A key\nwhose read failed is counted in `unreadable` and concludes nothing.",
+        "operationId": "credit_watch_llm_credit_watch_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-internal-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreditWatchResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Credit Watch",
+        "tags": [
+          "llm"
         ]
       }
     },

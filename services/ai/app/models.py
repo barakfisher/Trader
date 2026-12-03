@@ -680,6 +680,27 @@ class LlmCredits(BaseModel):
     remaining_usd: str
 
 
+class LlmCreditWatch(BaseModel):
+    """The installation's key's last scheduled credit reading (D439, D442). Money in micro-USD."""
+
+    read_at: datetime
+    outcome: Literal["ok", "unreadable"] = Field(
+        description="'unreadable': OpenRouter could not be read, and every figure is null."
+    )
+    key_limit_micro_usd: int | None = Field(description="Null when the key has no limit.")
+    key_remaining_micro_usd: int | None
+    account_remaining_micro_usd: int | None
+    remaining_micro_usd: int | None = Field(description="The lower of the key's and the account's.")
+    binding: Literal["account", "key"] | None
+    pace_micro_usd_per_day: int | None
+    pace_basis: Literal["readings", "calls"] | None = Field(
+        description="'readings': the usage the readings saw grow; 'calls': this app's own calls."
+    )
+    days_left: str | None = Field(
+        description="A decimal string; null when nothing was spent or the read failed."
+    )
+
+
 class LlmCreditsResponse(BaseModel):
     """The installation's provider balance: shared work, the admin's calls without a key (D363)."""
 
@@ -687,6 +708,24 @@ class LlmCreditsResponse(BaseModel):
     credits: LlmCredits | None = Field(
         description="Null when the provider reports no balance or it could not be read."
     )
+    watch: LlmCreditWatch | None = Field(
+        default=None, description="The last hourly reading of the key; null before the first."
+    )
+
+
+class CreditWatchResponse(BaseModel):
+    """One hourly `credit_watch` run (D439-D441)."""
+
+    status: Literal["done", "unavailable"]
+    reason: str | None = None
+    keys: int = Field(description="Keys there were to read.")
+    read: int
+    unreadable: int = Field(
+        description="Keys OpenRouter could not be read for; the run is degraded."
+    )
+    opened: int = Field(description="Warnings opened.")
+    closed: int = Field(description="Warnings closed: a top-up, or a key no longer there.")
+    deleted: int = Field(description="Readings past their retention.")
 
 
 class LlmListedModel(BaseModel):

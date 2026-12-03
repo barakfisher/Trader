@@ -8,6 +8,8 @@ import type {
   AccountResetResponse,
   CreditOutage,
   CreditOutagesResponse,
+  CreditWarning,
+  CreditWarningsResponse,
   KeySpend,
   KeySpendResponse,
   MonthlySpend,
@@ -70,6 +72,24 @@ export function useCreditOutagesQuery(enabled: boolean) {
       (await api.get<CreditOutagesResponse>('/settings/credit-outages')).outages,
     enabled,
     refetchInterval: CREDIT_OUTAGES_REFETCH_MS,
+  });
+}
+
+/** How often the warning banner asks again: a reading is hourly, a top-up shows within one. */
+export const CREDIT_WARNINGS_REFETCH_MS = 15 * 60_000;
+
+/**
+ * The keys this user's work runs on whose credit is running low (D440, D441),
+ * read hourly from OpenRouter by the server: their own, and for the admin the
+ * installation's too.
+ */
+export function useCreditWarningsQuery(enabled: boolean) {
+  return useQuery({
+    queryKey: queryKeys.creditWarnings,
+    queryFn: async (): Promise<CreditWarning[]> =>
+      (await api.get<CreditWarningsResponse>('/settings/credit-warnings')).warnings,
+    enabled,
+    refetchInterval: CREDIT_WARNINGS_REFETCH_MS,
   });
 }
 

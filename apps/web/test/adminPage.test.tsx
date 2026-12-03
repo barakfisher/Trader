@@ -35,6 +35,21 @@ const { AccountResetCard } = await import('../src/components/AccountResetCard.ts
 const CREDITS = {
   provider: 'openrouter',
   credits: { purchasedUsd: '10', usedUsd: '0.10290792', remainingUsd: '9.89709208' },
+  watch: null,
+};
+
+/** Production's reading of 2026-12-03 13:43 UTC: the account binds. */
+const WATCH = {
+  readAt: '2026-12-03T13:43:00.000Z',
+  outcome: 'ok',
+  keyLimitMicroUsd: 50_000_000,
+  keyRemainingMicroUsd: 37_795_159,
+  accountRemainingMicroUsd: 7_195_248,
+  remainingMicroUsd: 7_195_248,
+  binding: 'account',
+  paceMicroUsdPerDay: 334_000,
+  paceBasis: 'readings',
+  daysLeft: '21.54',
 };
 
 const ADMIN = { id: 'u', baseCurrency: 'USD', timezone: 'Asia/Jerusalem', role: 'admin' };
@@ -488,6 +503,35 @@ describe('the admin page', () => {
     );
     renderAt('/admin?tab=models', ADMIN);
     expect(await screen.findByText(/No credit left: paid models will fail/)).toBeTruthy();
+  });
+
+  it("shows the key's limit beside the account's balance, which binds, the pace and the days (D442)", async () => {
+    get.mockImplementation((path: string) =>
+      path === '/admin/llm/credits' ? Promise.resolve({ ...CREDITS, watch: WATCH }) : new Promise(() => {}),
+    );
+    renderAt('/admin?tab=models', ADMIN);
+    expect(await screen.findByText('Key limit: $37.80 left of $50.00.')).toBeTruthy();
+    expect(screen.getByText('Account balance: $7.20 left.')).toBeTruthy();
+    expect(screen.getByText("The account's balance runs out first.")).toBeTruthy();
+    expect(screen.getByText(/Pace: \$0\.33 a day, from the hourly readings of the last 7 days\. About 21\.5 days left/)).toBeTruthy();
+  });
+
+  it('says a failed read failed, and when, rather than showing it as a reading', async () => {
+    const failed = { ...WATCH, outcome: 'unreadable', keyLimitMicroUsd: null, keyRemainingMicroUsd: null, accountRemainingMicroUsd: null, remainingMicroUsd: null, binding: null, paceMicroUsdPerDay: null, paceBasis: null, daysLeft: null };
+    get.mockImplementation((path: string) =>
+      path === '/admin/llm/credits' ? Promise.resolve({ ...CREDITS, watch: failed }) : new Promise(() => {}),
+    );
+    renderAt('/admin?tab=models', ADMIN);
+    expect(await screen.findByText(/The last hourly read failed .*OpenRouter could not be read/)).toBeTruthy();
+    expect(screen.queryByText(/Key limit/)).toBeNull();
+  });
+
+  it('says nothing has been read before the first hourly reading', async () => {
+    get.mockImplementation((path: string) =>
+      path === '/admin/llm/credits' ? Promise.resolve(CREDITS) : new Promise(() => {}),
+    );
+    renderAt('/admin?tab=models', ADMIN);
+    expect(await screen.findByText(/Not read yet: the first hourly reading has not run/)).toBeTruthy();
   });
 
   it('counts explanations against calls and flags only a disagreement', async () => {

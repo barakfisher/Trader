@@ -43,6 +43,7 @@ import {
   profileRequestResponseSchema,
   rescreenResponseSchema,
   newListingsResponseSchema,
+  creditWatchResponseSchema,
   upcomingIposResponseSchema,
   newsCollectResponseSchema,
   quoteResponseSchema,
@@ -68,6 +69,7 @@ export type PriceHistoryResponse = components['schemas']['PriceHistoryResponse']
 export type MarketCalendarStatus = components['schemas']['MarketCalendarStatus'];
 export type MarketSessions = components['schemas']['MarketSessions'];
 export type LlmCreditsResponse = components['schemas']['LlmCreditsResponse'];
+export type CreditWatchResponse = components['schemas']['CreditWatchResponse'];
 export type LlmListedModelsResponse = components['schemas']['LlmListedModelsResponse'];
 export type InstallationKeysResponse = components['schemas']['InstallationKeysResponse'];
 export type InstallationKeyTestResponse = components['schemas']['InstallationKeyTestResponse'];
@@ -456,6 +458,18 @@ export class AiClient {
   }
 
   /** The installation's provider balance, which pays the admin's calls (D360). */
+  /**
+   * The hourly read of every key's credit (D439-D441): two free OpenRouter
+   * reads a key, answered when done, on the scan's timeout.
+   */
+  creditWatch(requestId?: string): Promise<CreditWatchResponse> {
+    return this.request('/llm/credit-watch', creditWatchResponseSchema, {
+      method: 'POST',
+      requestId,
+      timeoutMs: SCAN_TIMEOUT_MS,
+    });
+  }
+
   llmCredits(requestId?: string): Promise<LlmCreditsResponse> {
     return this.request<LlmCreditsResponse>('/llm/credits', llmCreditsResponseSchema, {
       method: 'GET',

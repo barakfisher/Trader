@@ -571,3 +571,42 @@ spec:
               resources:
                 requests: { cpu: 10m, memory: 16Mi }
                 limits: { memory: 64Mi }
+---
+# Every key's credit, read hourly against an hourly key (migration 0093, D439):
+# two free OpenRouter reads a key, and any warning a reading opened is sent
+# before the run answers. The orchestrator waits for the AI service, which
+# reads the keys one after another; a few keys fit well inside the curl's limit.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: run-credit-watch
+spec:
+  schedule: '13 * * * *'
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 300
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 420
+      template:
+        metadata:
+          labels:
+            app: run-trigger
+            run-kind: credit_watch
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: trigger
+              image: curlimages/curl:8.22.0
+              command: ['sh', '-c', 'curl -sS --fail-with-body --max-time 360 -X POST http://orchestrator:8080/internal/runs -H "content-type: application/json" -H "x-internal-key: $INTERNAL_API_KEY" -d "{\"kind\":\"$RUN_KIND\",\"trigger\":\"cronjob\"${RUN_FOR:+,\"for\":\"$RUN_FOR\"}}"']
+              env:
+                - name: RUN_KIND
+                  value: credit_watch
+                - name: INTERNAL_API_KEY
+                  valueFrom:
+                    secretKeyRef: { name: traders-secrets, key: INTERNAL_API_KEY }
+              resources:
+                requests: { cpu: 10m, memory: 16Mi }
+                limits: { memory: 64Mi }

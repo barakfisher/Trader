@@ -240,6 +240,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/llm/credit-watch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Credit Watch
+         * @description The hourly read of every key's credit (D439-D441), answered when done.
+         *
+         *     The installation's key when the provider is OpenRouter, and every valid
+         *     saved personal key (those are OpenRouter's by construction, D206). A key
+         *     whose read failed is counted in `unreadable` and concludes nothing.
+         */
+        post: operations["credit_watch_llm_credit_watch_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/llm/credits": {
         parameters: {
             query?: never;
@@ -1039,6 +1063,46 @@ export interface components {
             text: string;
         };
         /**
+         * CreditWatchResponse
+         * @description One hourly `credit_watch` run (D439-D441).
+         */
+        CreditWatchResponse: {
+            /**
+             * Closed
+             * @description Warnings closed: a top-up, or a key no longer there.
+             */
+            closed: number;
+            /**
+             * Deleted
+             * @description Readings past their retention.
+             */
+            deleted: number;
+            /**
+             * Keys
+             * @description Keys there were to read.
+             */
+            keys: number;
+            /**
+             * Opened
+             * @description Warnings opened.
+             */
+            opened: number;
+            /** Read */
+            read: number;
+            /** Reason */
+            reason?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "done" | "unavailable";
+            /**
+             * Unreadable
+             * @description Keys OpenRouter could not be read for; the run is degraded.
+             */
+            unreadable: number;
+        };
+        /**
          * DailyClosePoint
          * @description One day of an instrument's stored series, as the analysis rules read it.
          */
@@ -1233,6 +1297,51 @@ export interface components {
             outside_screen?: ("asset_class" | "exchange") | null;
         };
         /**
+         * LlmCreditWatch
+         * @description The installation's key's last scheduled credit reading (D439, D442). Money in micro-USD.
+         */
+        LlmCreditWatch: {
+            /** Account Remaining Micro Usd */
+            account_remaining_micro_usd: number | null;
+            /** Binding */
+            binding: ("account" | "key") | null;
+            /**
+             * Days Left
+             * @description A decimal string; null when nothing was spent or the read failed.
+             */
+            days_left: string | null;
+            /**
+             * Key Limit Micro Usd
+             * @description Null when the key has no limit.
+             */
+            key_limit_micro_usd: number | null;
+            /** Key Remaining Micro Usd */
+            key_remaining_micro_usd: number | null;
+            /**
+             * Outcome
+             * @description 'unreadable': OpenRouter could not be read, and every figure is null.
+             * @enum {string}
+             */
+            outcome: "ok" | "unreadable";
+            /**
+             * Pace Basis
+             * @description 'readings': the usage the readings saw grow; 'calls': this app's own calls.
+             */
+            pace_basis: ("readings" | "calls") | null;
+            /** Pace Micro Usd Per Day */
+            pace_micro_usd_per_day: number | null;
+            /**
+             * Read At
+             * Format: date-time
+             */
+            read_at: string;
+            /**
+             * Remaining Micro Usd
+             * @description The lower of the key's and the account's.
+             */
+            remaining_micro_usd: number | null;
+        };
+        /**
          * LlmCredits
          * @description The provider account's balance in USD, decimals as strings.
          */
@@ -1253,6 +1362,8 @@ export interface components {
             credits: components["schemas"]["LlmCredits"] | null;
             /** Provider */
             provider: string;
+            /** @description The last hourly reading of the key; null before the first. */
+            watch?: components["schemas"]["LlmCreditWatch"] | null;
         };
         /**
          * LlmDefaultModels
@@ -2650,6 +2761,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InstallationKeyTestResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    credit_watch_llm_credit_watch_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-internal-key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditWatchResponse"];
                 };
             };
             /** @description Validation Error */

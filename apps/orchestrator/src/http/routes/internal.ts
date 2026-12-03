@@ -50,6 +50,8 @@ import { sweepSupersededAssistantProposals } from '../../services/assistantPropo
 import { sweepResearchProposals } from '../../services/researchProposals.js';
 import { announceHeldTradeProposals } from '../../services/tradeProposals.js';
 import { announceCreditOutages } from '../../services/creditOutageNotices.js';
+import { announceCreditWarnings } from '../../services/creditWarningNotices.js';
+import { CREDIT_WATCH_KIND, runCreditWatch } from '../../services/creditWatch.js';
 import { planScheduledScans } from '../../services/scheduledScans.js';
 import { logger } from '../../logger.js';
 import { localDate, takeSnapshot } from '../../services/snapshot.js';
@@ -111,6 +113,9 @@ const RUN_BUCKET_MINUTES: Record<string, number> = {
   // Approvals for the open (D401): a minute, so a trade approved for 16:30
   // fills within a minute of it, and a passing refusal is retried the next.
   open_approvals: 1,
+  // Every key's credit (D439): an hour, so the pace has hourly readings and a
+  // balance falling past a level is said within the hour. Two free reads a key.
+  [CREDIT_WATCH_KIND]: 60,
 };
 
 /**
@@ -168,6 +173,7 @@ const runSchema = z.object({
     'upcoming_ipos',
     'agent_scans',
     'open_approvals',
+    'credit_watch',
   ]),
   userId: z.string().uuid().optional(),
   for: z.literal(EVERY_ACTIVE_USER).optional(),
@@ -299,6 +305,11 @@ async function runForInstallation(context: Context, request: RunRequest): Promis
       return done(runId, outcome.status, outcome.result);
     }
 
+    if (kind === CREDIT_WATCH_KIND) {
+      const outcome = await runCreditWatch(context.get('ai'), context.get('notifier'), context.get('requestId'));
+      return done(runId, outcome.status, outcome.result);
+    }
+
     if (kind === 'proposal_sweep') {
       // A deadline is a deadline for everybody: one sweep expires every
       // account's proposals.
@@ -314,7 +325,9 @@ async function runForInstallation(context: Context, request: RunRequest): Promis
       // A key OpenRouter is refusing for credit, or answers again (D437): said
       // here too, because a notice held by quiet hours waits for a sweep.
       const creditNotices = await announceCreditOutages(context.get('notifier'));
-      return done(runId, 'ok', { expired, research, assistantSuperseded, heldAnnounced, creditNotices });
+      // A warning that credit is running low (D440), held by quiet hours or a mute.
+      const creditWarnings = await announceCreditWarnings(context.get('notifier'));
+      return done(runId, 'ok', { expired, research, assistantSuperseded, heldAnnounced, creditNotices, creditWarnings });
     }
 
     if (kind === 'auth_sweep') {

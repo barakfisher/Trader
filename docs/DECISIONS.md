@@ -449,3 +449,7 @@ while this file is out of date.
 | 436 | A call the provider refuses for lack of credit is one cause, `no_credit`, on either key |
 | 437 | One attempt a run; an outage is a row a refused call opens and an answered call closes; two notices, held by quiet hours and sent when they end |
 | 438 | A user's own key is not marked failed for lack of credit; its next call tries again |
+| 439 | The warning ahead reads both of OpenRouter's limits every hour and keeps each reading; what is left is the lower, and the pace is the difference between readings |
+| 440 | A warning is a row a reading opens for a key and a level, and only a rise in what is left closes it |
+| 441 | The warning is told like an outage, once a level, and one account behind both of the admin's keys is one message |
+| 442 | The Admin page shows the last scheduled reading beside the live balance |

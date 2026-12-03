@@ -1259,7 +1259,25 @@
       "balance": "{{remaining}} left ({{used}} used of {{purchased}})",
       "unavailable": "The account balance could not be read.",
       "none": "No credit left: paid models will fail until credit is added at openrouter.ai.",
-      "note": "This credit pays for shared work, and for your own model calls while you have no personal key in Settings. Models are chosen like every user's: Ask in Settings, explanations on the Main portfolio page, each agent on its page."
+      "note": "This credit pays for shared work, and for your own model calls while you have no personal key in Settings. Models are chosen like every user's: Ask in Settings, explanations on the Main portfolio page, each agent on its page.",
+      "watchTitle": "Hourly reading of the installation's key",
+      "keyLimit": "Key limit: {{remaining}} left of {{limit}}.",
+      "keyNoLimit": "The key has no credit limit of its own.",
+      "account": "Account balance: {{remaining}} left.",
+      "binding": {
+        "account": "The account's balance runs out first.",
+        "key": "The key's limit is reached first."
+      },
+      "pace": "Pace: {{pace}} a day, {{basis}}.",
+      "paceBasis": {
+        "readings": "from the hourly readings of the last 7 days",
+        "calls": "from this app's own calls (less than a day of readings yet)"
+      },
+      "daysLeft": "About {{days}} days left at that pace.",
+      "noSpend": "Nothing spent in the last 7 days, so only the amounts are watched.",
+      "readAt": "Read {{age}}.",
+      "readFailed": "The last hourly read failed {{age}}: OpenRouter could not be read, so nothing was concluded from it.",
+      "notYet": "Not read yet: the first hourly reading has not run."
     },
     "title": "Admin",
     "onlyTitle": "Administrators only",
@@ -2202,6 +2220,17 @@
       "workspace": "OpenRouter is refusing your own API key: the workspace's budget is spent. Scans, research and questions are stopped, and start again by themselves once the budget is raised in OpenRouter."
     },
     "since": "First refused {{age}}."
+  },
+  "creditWarning": {
+    "installation": "The installation's OpenRouter key has {{remaining}} left.",
+    "own_key": "Your own OpenRouter key has {{remaining}} left.",
+    "both": "Your own OpenRouter key and the installation's spend from one account, which has {{remaining}} left.",
+    "days": "About {{days}} days at the last 7 days' pace.",
+    "remedy": {
+      "account": "Add credit to the OpenRouter account before it runs out: then scans, research and questions stop as \"no credit\".",
+      "key": "Raise the key's credit limit in OpenRouter before it is reached: then scans, research and questions stop as \"no credit\"."
+    },
+    "readAt": "Read {{age}}."
   },
   "models": {
     "title": "Models",

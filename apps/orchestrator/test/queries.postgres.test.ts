@@ -4288,4 +4288,120 @@ describe.skipIf(DATABASE_URL === '')('queries.ts against Postgres', async () => 
       await expect(outage(USER, 'key')).rejects.toThrow(/llm_credit_outages_one_open/);
     });
   });
+
+  describe('credit warnings (migration 0093, D440, D441)', () => {
+    /** A second account, made the admin here: the one who hears about the installation's key. */
+    const ADMIN = randomUUID();
+    const ACCOUNT = 'a'.repeat(64);
+
+    async function warning(
+      owner: string | null,
+      level: number,
+      options: { binding?: string; account?: string | null; closed?: boolean } = {},
+    ): Promise<string> {
+      const { rows } = await getPool().query(
+        `INSERT INTO llm_credit_warnings (user_id, level, binding, account_ref, remaining_micro_usd, days_left, closed_at)
+         VALUES ($1, $2, $3, $4, 4900000, 14.67, CASE WHEN $5 THEN now() END) RETURNING id`,
+        [owner, level, options.binding ?? 'account', options.account === undefined ? ACCOUNT : options.account, options.closed ?? false],
+      );
+      return rows[0].id as string;
+    }
+
+    async function reading(owner: string | null, remaining: number, minutesAgo: number): Promise<void> {
+      await getPool().query(
+        `INSERT INTO llm_credit_readings (user_id, read_at, outcome, account_ref, key_usage_micro_usd,
+            account_purchased_micro_usd, account_used_micro_usd, remaining_micro_usd, binding,
+            pace_micro_usd_per_day, pace_basis, days_left)
+         VALUES ($1, now() - make_interval(mins => $3), 'ok', $4, 1, 40000000, 40000000 - $2, $2, 'account', 334000, 'readings', 14.37)`,
+        [owner, remaining, minutesAgo, ACCOUNT],
+      );
+    }
+
+    async function notice(userId: string, warningId: string, status: string = 'sent'): Promise<void> {
+      await getPool().query(
+        `INSERT INTO notifications (user_id, agent_id, channel, ref_kind, ref_id, route, reason, status, sent_at, dedupe_key)
+         VALUES ($1, $2, 'telegram', 'credit_warning', $3, 'push', 'above_floor', $4, CASE WHEN $4 = 'sent' THEN now() END, $5)`,
+        [userId, await queries.primaryAgentId(userId), warningId, status, `test:credit_warning:${warningId}:${userId}`],
+      );
+    }
+
+    const due = async () =>
+      (await queries.listCreditWarningNoticesDue('telegram'))
+        .filter((row) => ([USER, ADMIN] as string[]).includes(row.recipient_id))
+        .map((row) => [row.recipient_id, row.key_owner, row.level]);
+
+    beforeAll(async () => {
+      await getPool().query("INSERT INTO users (id, role, status, llm_cap_micro_usd) VALUES ($1, 'admin', 'active', 0)", [ADMIN]);
+    });
+
+    beforeEach(async () => {
+      await getPool().query('DELETE FROM llm_credit_warnings');
+      await getPool().query('DELETE FROM llm_credit_readings');
+      await getPool().query("DELETE FROM notifications WHERE ref_kind = 'credit_warning'");
+    });
+
+    afterAll(async () => {
+      await getPool().query('DELETE FROM llm_credit_warnings');
+      await getPool().query('DELETE FROM llm_credit_readings');
+      await getPool().query('DELETE FROM users WHERE id = $1', [ADMIN]);
+    });
+
+    it("shows a user their own key's warnings, and the installation's to the admin alone, with the latest reading", async () => {
+      await warning(null, 1);
+      await warning(USER, 1, { binding: 'key', account: null });
+      await warning(USER, 2, { binding: 'key', account: null, closed: true });
+      await reading(null, 4_900_000, 120);
+      await reading(null, 4_700_000, 60);
+
+      expect((await queries.listOpenCreditWarnings(USER)).map((row) => [row.key_owner, row.level])).toEqual([[USER, 1]]);
+      const admin = await queries.listOpenCreditWarnings(ADMIN);
+      expect(admin.map((row) => [row.key_owner, row.level, row.read_remaining_micro_usd])).toEqual([[null, 1, '4700000']]);
+    });
+
+    it('owes each warning once to each person it concerns, whatever became of the send', async () => {
+      const installation = await warning(null, 1);
+      await warning(USER, 1, { binding: 'key', account: null });
+
+      expect((await due()).sort()).toEqual([[ADMIN, null, 1], [USER, USER, 1]].sort());
+
+      await notice(ADMIN, installation, 'failed');
+      expect(await due()).toEqual([[USER, USER, 1]]);
+    });
+
+    it('says what the latest reading left, not what was left when the warning opened', async () => {
+      await warning(null, 1);
+      await reading(null, 3_000_000, 5);
+      const [row] = (await queries.listCreditWarningNoticesDue('telegram')).filter((r) => r.recipient_id === ADMIN);
+      expect([row?.remaining_micro_usd, row?.days_left]).toEqual(['3000000', '14.37']);
+    });
+
+    it('owes only the highest open level of a key', async () => {
+      await warning(null, 1);
+      await warning(null, 2);
+      expect(await due()).toEqual([[ADMIN, null, 2]]);
+    });
+
+    it("counts the admin's other key on the same account as told, at the same level", async () => {
+      const installation = await warning(null, 1);
+      await warning(ADMIN, 1);
+      await notice(ADMIN, installation);
+      expect(await due()).toEqual([]);
+
+      // At another level, or bound by its own limit, it is its own message.
+      await warning(ADMIN, 2);
+      expect(await due()).toEqual([[ADMIN, ADMIN, 2]]);
+    });
+
+    it('owes nothing for a closed warning', async () => {
+      await warning(null, 1, { closed: true });
+      expect(await due()).toEqual([]);
+    });
+
+    it('lets the app role keep one open warning a key and level, as the AI service writes them', async () => {
+      await warning(null, 1);
+      await expect(warning(null, 1)).rejects.toThrow(/llm_credit_warnings_one_open/);
+      await warning(null, 1, { closed: true });
+      await warning(USER, 1);
+    });
+  });
 });

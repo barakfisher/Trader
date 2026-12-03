@@ -55,6 +55,7 @@ export const queryKeys = {
   keySpend: ['settings', 'llm-usage'] as const,
   /** The keys OpenRouter is refusing for lack of credit now (D437). */
   creditOutages: ['settings', 'credit-outages'] as const,
+  creditWarnings: ['settings', 'credit-warnings'] as const,
   modelChoices: ['settings', 'llm-models'] as const,
   research: ['research'] as const,
   targets: ['targets'] as const,
