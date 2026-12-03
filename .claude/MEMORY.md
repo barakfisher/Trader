@@ -6,7 +6,7 @@ the reasoning behind it is not, and that is what this file is for. Maintained pe
 
 Updated: 2026-12-03 - **The refused-key leftovers of the weekly reading: no provider body is stored or shown,
 a non-credit refusal stops at once and is said, and a scheduled research run that stopped is marked and, when
-the user must act, told (#PRNUM, D443-D446, VERSION 0.0.22, migration `0094`). Not merged, not deployed.**
+the user must act, told (#414, D443-D446, VERSION 0.0.22, migration `0094`). Not merged, not deployed.**
 - **The user's answers, one question at a time (2026-12-03):** (1) the provider bodies already stored are
   rewritten by a migration; (2) a 401 or a non-credit 403 ends the scan and its slot gives up at once through
   the existing give-up notice, research stops at the first, no outage row; (3) research tells only the stops
@@ -8132,7 +8132,7 @@ Settings, because a collapsed row's height depends on the sizing rule (the user,
     account's, which binds, the pace and its basis, the days left, when it was read, and whether that read
     failed. Days left are shown as the warning computed them, so the page and the message agree.
 443. **No stored error keeps the provider's body; the ones already stored are rewritten** (refused-key
-    leftovers, #PRNUM, the user's answer 1, 2026-12-03). An error from the provider is stored and shown as
+    leftovers, #414, the user's answer 1, 2026-12-03). An error from the provider is stored and shown as
     `HTTP <status>: <fixed words>` (`provider_status.py`); the body goes to the service's log only, and the
     SDK's error is dropped from the chain (`from None`) as D436 does for credit. That covers a scan's error,
     `runs.stats.error`, `llm_calls.error` (the Admin page), a research rating's problems, the Admin key
@@ -8149,7 +8149,7 @@ Settings, because a collapsed row's height depends on the sizing rule (the user,
       the user's own text, which the Admin page would then show across accounts.
     - **Kept on purpose:** a 429 still says `HTTP 429`, which the orchestrator reads to say "rate limited".
 444. **A 401, or a 403 that is not about credit, is `provider_refused`: the scan ends and its slot gives up at
-    once; research stops at the first** (#PRNUM, the user's answer 2, 2026-12-03). `ProviderRefusedError`
+    once; research stops at the first** (#414, the user's answer 2, 2026-12-03). `ProviderRefusedError`
     is raised for both, on either key; a 401 on a user's own key is still `OwnKeyFailedError` and marks the
     key (D206). A scheduled scan that ends `provider_refused` is `failed`, not retryable, and the existing
     give-up notice (D74) goes out on the first attempt with its own cause. A re-check that ends so does not use
@@ -8163,7 +8163,7 @@ Settings, because a collapsed row's height depends on the sizing rule (the user,
     - **The cost:** while a key is dead, every scheduled scan sends one message (about three a day on
       production); quiet hours hold them for the digest.
 445. **A scheduled research attempt learns how its run ended; any stop makes it `degraded`, and only a stop
-    the user must end is told** (#PRNUM, the user's answer 3, 2026-12-03). The attempt's `runs` row is
+    the user must end is told** (#414, the user's answer 3, 2026-12-03). The attempt's `runs` row is
     finished `ok` from the 202, as before; the 15-minute proposal sweep then reads the `research_runs` row
     it names, once that run has ended (or was abandoned), and writes `researchStatus`, `stop`, `rated` and
     `retryable: false` into it: `degraded` for a stop, `failed` for a failed run. An account closed or
@@ -8177,7 +8177,7 @@ Settings, because a collapsed row's height depends on the sizing rule (the user,
     - *Rejected:* keeping the attempt `running` until the research ends. Its worker would have to wait for, or
       poll, a run in another service, which is what the 202 is there to avoid; and a `running` row nobody
       heartbeats is reclaimed as dead after 30 minutes.
-446. **A research notice is its own kind, `research`, with its own digest line** (#PRNUM, 2026-12-03). The
+446. **A research notice is its own kind, `research`, with its own digest line** (#414, 2026-12-03). The
     digest counts `run` notices as scans that gave up and `research` notices apart, in its title and its
     body. Measured: until now only a scan's give-up ever wrote a `run` notice (3 on production, all on
     11-27), so the miscount the weekly reading saw would have begun with D445.
@@ -9536,11 +9536,11 @@ grant tests fail for the wrong reason.
 
 ### Next session: after the refused-key leftovers (written 2026-12-03)
 
-**State:** #PRNUM (D443-D446, `0094`, 0.0.22) is the top of this file: open, not merged, not deployed. No
+**State:** #414 (D443-D446, `0094`, 0.0.22) is the top of this file: open, not merged, not deployed. No
 grant is open: every merge and deploy is asked for, compose first, and `0094` walked over a copy of each
 database before it is touched (the top entry says what to read after).
 
-**Next, each on the user's word:** merge and deploy #PRNUM. Still open from #412, not this work's: a personal
+**Next, each on the user's word:** merge and deploy #414. Still open from #412, not this work's: a personal
 key OpenRouter refuses (401) but still marked `valid` keeps the hourly `credit_watch` run `degraded` (compose
 has one); a non-admin whose key sits on the installation's OpenRouter account sees that account's balance;
 `account_ref` is a plain SHA-256, not an HMAC. On Monday 2026-12-07, the narration loop check (the entry of
