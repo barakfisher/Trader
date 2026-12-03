@@ -41,9 +41,15 @@ once and tells the user at once (#410, D436-D438, VERSION 0.0.20, migration `009
 - **Not verified:** nothing on production or compose, and no real refusal from OpenRouter (the tests hold the
   two recorded bodies). No Telegram message was sent. The banner was looked at against a fixture server, not
   the stack: desktop and 375 px, English and Hebrew. The Decisions tab's "No credit" chip and the Research
-  page's stop line were not looked at in a browser. Migration `0092` was walked down and up over the seed, not
-  yet over a copy of the live database: do that before the merge, and put one key marked `no_credit` in the
-  copy first, because no test runs the reset over such a row (the head seed cannot hold one).
+  page's stop line were not looked at in a browser.
+- **`0092` was walked over a copy of compose's database (2026-12-03, head `0091`, 81 scans, 227
+  notifications), up, down and up.** The copy's one saved key was first marked `no_credit`, because no test
+  runs the reset over such a row (the head seed cannot hold one): the upgrade made it `valid` with no failure.
+  As `traders_app`: an outage row opens, a second open one for the same key is refused, and both notice kinds
+  are written. The downgrade refuses while a scan is `no_credit`, and otherwise deletes the two kinds of
+  notice and leaves every other row. Production's database was not copied. The admin has no saved key there
+  (read 12-02); other users' keys were not counted, and a marked one would take the same reset. `alembic upgrade head` was run against the copy by hand, not `scripts/migrate.py`,
+  which also sets a cluster-wide role's password.
 - **The user's own steps, not done when this was written:** top up the OpenRouter account; create a personal
   key with a monthly limit and save it in Settings.
 
@@ -9314,8 +9320,8 @@ grant tests fail for the wrong reason.
 ### Next session: credit alerts, PR 2 - the warning ahead (written 2026-12-02)
 
 **State:** PR 1 (#410, D436-D438, `0092`) is on `main` once merged and is not deployed. No grant is open:
-every commit, merge and deploy is asked for, compose first. `0092` has to be walked over a copy of the live
-database before it is merged, and `alembic heads` read on a fresh `main`.
+every commit, merge and deploy is asked for, compose first. `0092` was walked over a copy of compose's
+database (the top of this file); read `alembic heads` on a fresh `main` right before the merge.
 
 **Next, on the user's word:** PR 2, decisions from D439. An hourly scheduled read, free, of each key's limit
 (`GET /key`) and its account's balance (`GET /credits`), for the installation's key and every valid saved
