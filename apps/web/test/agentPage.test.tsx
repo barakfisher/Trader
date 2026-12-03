@@ -29,6 +29,7 @@ import type {
 } from '@traders/shared';
 import { MAX_AGENTS_PER_USER_CEILING, MAX_TOPIC_LENGTH, MAX_TOPICS } from '@traders/shared';
 
+import en from '../src/i18n/locales/en.json';
 const get = vi.fn();
 const post = vi.fn();
 
@@ -636,6 +637,27 @@ describe('AgentPage with the ledger', () => {
       '/proposals/p-2',
       '/proposals/p-1',
     ]);
+  });
+
+  it('says a scan the provider refused stopped, and why, without retrying (D444)', async () => {
+    const refused = {
+      ...SCAN_SUMMARY,
+      outcome: 'provider_refused' as const,
+      trades: [],
+      error: 'ProviderRefusedError: openrouter: HTTP 401: the provider did not accept the key',
+    };
+    serve({
+      [`/agents/${AGENT_ID}`]: AGENT,
+      [`/agents/${AGENT_ID}/account`]: account(),
+      [`/agents/${AGENT_ID}/activity`]: ACTIVITY,
+      [`/agents/${AGENT_ID}/performance`]: PERFORMANCE,
+      [`/agents/${AGENT_ID}/scans`]: { scans: [refused], nextBefore: null },
+      [`/agents/${AGENT_ID}/scans/${SCAN_ID}`]: { ...SCAN_DETAIL, ...refused, transcript: [] },
+      '/proposals': { proposals: [] },
+    });
+    await renderAgentTab('Scans');
+    fireEvent.click(await screen.findByRole('button', { name: /Key refused/, expanded: false }));
+    expect(await screen.findByText(en.agents.decisions.providerRefused)).toBeTruthy();
   });
 
   it.each(['scans', 'decisions'])("opens a trade proposal's scan from its Evidence checked link (?tab=%s)", async (tab) => {

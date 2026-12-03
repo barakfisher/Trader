@@ -46,6 +46,7 @@ import {
 import type { CallbackAction } from '../telegram/callbackToken.js';
 import type { BotCommand } from '../telegram/commandMenu.js';
 import type { FailureCause } from '../services/scheduledScans.js';
+import type { ToldResearchStop } from '../services/scheduledResearch.js';
 import { slotClock, type ScanSlot } from '../services/scanSchedule.js';
 import type { NarrationState } from '../services/narrationHealth.js';
 import type { RefusalReason } from '../services/proposalState.js';
@@ -574,6 +575,17 @@ export interface Messages {
   };
 
   /**
+   * D445: a scheduled research run that stopped for a reason only the user can
+   * end, said once. `stops` names each such stop, `failed` a run that failed.
+   */
+  scheduledResearch: {
+    stops: Record<ToldResearchStop, string>;
+    stopped: (agent: string, day: string, rated: number, holdings: number, cause: string) => NoticeText;
+    /** The digest's line for the notices held for it, apart from the scans'. */
+    digestLine: (count: number) => string;
+  };
+
+  /**
    * D437: OpenRouter is refusing a key for lack of credit, said once when it
    * starts and once when a call is answered again. `key` is whose key - the
    * installation's, told to the admin, or the reader's own - and `limit` is
@@ -622,6 +634,7 @@ export interface Messages {
       modelFallbacks: number,
       scansGaveUp: number,
       openApprovals: number,
+      researchStopped: number,
     ) => string;
     reasons: Record<DigestReason, string>;
     reasonLine: (count: number, reason: string) => string;
@@ -842,6 +855,7 @@ const en: Messages = {
         own_key_failed: 'your own OpenRouter key was refused',
         own_key_required: 'no OpenRouter key of your own was saved',
         no_credit: 'no OpenRouter credit was left to pay for it',
+        provider_refused: 'OpenRouter refused the API key or the request',
       },
       trade: (side, quantity, symbol) => `• ${side === 'buy' ? 'Buy' : 'Sell'} ${quantity} ${symbol}`,
       proposalNow: (state) => ` - ${state}`,
@@ -1104,6 +1118,7 @@ const en: Messages = {
       own_key_failed: 'your own OpenRouter key stopped working.',
       own_key_required: 'no OpenRouter key of your own is saved.',
       no_credit: 'no OpenRouter credit was left to pay for it.',
+      provider_refused: 'OpenRouter refused the API key or the request.',
     },
     refusals: {
       not_expired: "Only an expired proposal, or one refused because the price moved too far from the agent's, can be re-checked.",
@@ -1152,6 +1167,8 @@ const en: Messages = {
       no_model: 'no model is chosen for agents (Admin page)',
       scan_failed: 'the model call failed during the scan',
       window_closed: 'its time window ended before it could run again',
+      provider_refused:
+        'OpenRouter refused the API key or the request, and asking again would get the same answer (check the key on the Admin page, or your own in Settings)',
     },
     gaveUp: (agent, slot, day, cause) => ({
       headline: `⚠️ ${agent}'s ${slot} scan (${day}) did not run`,
@@ -1161,6 +1178,27 @@ const en: Messages = {
       count === 1
         ? "A scheduled scan did not run; the agent's Decisions tab says why"
         : `${count} scheduled scans did not run; each agent's Decisions tab says why`,
+  },
+
+  scheduledResearch: {
+    stops: {
+      provider_refused:
+        'OpenRouter refused the API key or the request (check the key on the Admin page, or your own in Settings)',
+      no_model: 'no model is chosen for agents (Admin page)',
+      own_key_required: 'no OpenRouter key of your own is saved (Settings)',
+      own_key_failed: 'OpenRouter refused your own API key (Settings)',
+      safety_limit_reached: 'your monthly safety limit on AI spending is reached (Settings)',
+      abandoned: 'the run stopped before it finished',
+      failed: 'the run failed',
+    },
+    stopped: (agent, day, rated, holdings, cause) => ({
+      headline: `⚠️ ${agent}'s research (${day}) stopped early`,
+      explanation: `It rated ${rated} of ${holdings} holdings and stopped because ${cause}. The next scheduled research tries again; the Research page has the details.`,
+    }),
+    digestLine: (count) =>
+      count === 1
+        ? 'A scheduled research run stopped early; the Research page says why'
+        : `${count} scheduled research runs stopped early; the Research page says why`,
   },
 
   creditOutage: {
@@ -1258,13 +1296,16 @@ const en: Messages = {
   },
 
   digest: {
-    title: (findings, narrationChanged, modelFallbacks, scansGaveUp, openApprovals) => {
+    title: (findings, narrationChanged, modelFallbacks, scansGaveUp, openApprovals, researchStopped) => {
       const parts: string[] = [];
       if (findings > 0) parts.push(`${findings} finding${findings === 1 ? '' : 's'}`);
       if (openApprovals > 0) parts.push(openApprovals === 1 ? 'a trade at the open' : `${openApprovals} trades at the open`);
       if (narrationChanged) parts.push('explanations changed');
       if (modelFallbacks > 0) parts.push('a model fell back');
       if (scansGaveUp > 0) parts.push(scansGaveUp === 1 ? 'a scan did not run' : `${scansGaveUp} scans did not run`);
+      if (researchStopped > 0) {
+        parts.push(researchStopped === 1 ? 'research stopped early' : `${researchStopped} research runs stopped early`);
+      }
       return `Daily digest: ${parts.join(', ')}`;
     },
     reasons: {
@@ -1503,6 +1544,7 @@ const he: Messages = {
         own_key_failed: `מפתח ה־${ltr('OpenRouter')} שלך נדחה`,
         own_key_required: `לא היה שמור מפתח ${ltr('OpenRouter')} משלך`,
         no_credit: `לא נשאר קרדיט ב־${ltr('OpenRouter')} כדי לשלם עליה`,
+        provider_refused: `${ltr('OpenRouter')} דחה את מפתח ה־${ltr('API')} או את הבקשה`,
       },
       trade: (side, quantity, symbol) => `• ${side === 'buy' ? 'קנייה' : 'מכירה'} של ${ltr(quantity)} ${ltr(symbol)}`,
       proposalNow: (state) => ` - ${state}`,
@@ -1761,6 +1803,7 @@ const he: Messages = {
       own_key_failed: `מפתח ה־${ltr('OpenRouter')} שלך הפסיק לעבוד.`,
       own_key_required: `לא שמרת מפתח ${ltr('OpenRouter')} משלך.`,
       no_credit: `לא נשאר קרדיט ב־${ltr('OpenRouter')} כדי לשלם עליה.`,
+      provider_refused: `${ltr('OpenRouter')} דחה את מפתח ה־${ltr('API')} או את הבקשה.`,
     },
     refusals: {
       not_expired: 'אפשר לבדוק שוב רק הצעה שפג תוקפה, או הצעה שנדחתה כי המחיר זז רחוק מדי ממחיר הסוכן.',
@@ -1813,6 +1856,7 @@ const he: Messages = {
       no_model: 'לא נבחר מודל לסוכנים (דף הניהול)',
       scan_failed: 'קריאת המודל נכשלה במהלך הסריקה',
       window_closed: 'חלון הזמן שלה נגמר לפני שאפשר היה לנסות שוב',
+      provider_refused: `${ltr('OpenRouter')} דחה את מפתח ה־${ltr('API')} או את הבקשה, ובקשה נוספת הייתה מקבלת אותה תשובה (בדקו את המפתח בדף הניהול, או את המפתח שלכם בהגדרות)`,
     },
     gaveUp: (agent, slot, day, cause) => ({
       headline: `⚠️ הסריקה של ${isolated(agent)} (${slot}, ${ltr(day)}) לא רצה`,
@@ -1822,6 +1866,26 @@ const he: Messages = {
       count === 1
         ? 'סריקה מתוזמנת לא רצה; הסיבה בלשונית ההחלטות של הסוכן'
         : `${ltr(count)} סריקות מתוזמנות לא רצו; הסיבה בלשונית ההחלטות של כל סוכן`,
+  },
+
+  scheduledResearch: {
+    stops: {
+      provider_refused: `${ltr('OpenRouter')} דחה את מפתח ה־${ltr('API')} או את הבקשה (בדקו את המפתח בדף הניהול, או את המפתח שלכם בהגדרות)`,
+      no_model: 'לא נבחר מודל לסוכנים (דף הניהול)',
+      own_key_required: `לא שמרתם מפתח ${ltr('OpenRouter')} משלכם (הגדרות)`,
+      own_key_failed: `${ltr('OpenRouter')} דחה את מפתח ה־${ltr('API')} שלכם (הגדרות)`,
+      safety_limit_reached: 'הגעתם למגבלת הבטיחות החודשית על הוצאה לבינה מלאכותית (הגדרות)',
+      abandoned: 'הריצה נעצרה לפני שהסתיימה',
+      failed: 'הריצה נכשלה',
+    },
+    stopped: (agent, day, rated, holdings, cause) => ({
+      headline: `⚠️ המחקר של ${isolated(agent)} (${ltr(day)}) נעצר מוקדם`,
+      explanation: `הוא דירג ${ltr(rated)} מתוך ${ltr(holdings)} החזקות ונעצר כי ${cause}. המחקר המתוזמן הבא ינסה שוב; הפרטים בדף המחקר.`,
+    }),
+    digestLine: (count) =>
+      count === 1
+        ? 'ריצת מחקר מתוזמנת נעצרה מוקדם; הסיבה בדף המחקר'
+        : `${ltr(count)} ריצות מחקר מתוזמנות נעצרו מוקדם; הסיבה בדף המחקר`,
   },
 
   creditOutage: {
@@ -1920,13 +1984,16 @@ const he: Messages = {
   },
 
   digest: {
-    title: (findings, narrationChanged, modelFallbacks, scansGaveUp, openApprovals) => {
+    title: (findings, narrationChanged, modelFallbacks, scansGaveUp, openApprovals, researchStopped) => {
       const parts: string[] = [];
       if (findings > 0) parts.push(hebrewCount(findings, 'ממצא אחד', 'ממצאים'));
       if (openApprovals > 0) parts.push(openApprovals === 1 ? 'עסקה בפתיחה' : `${ltr(openApprovals)} עסקאות בפתיחה`);
       if (narrationChanged) parts.push('ההסברים השתנו');
       if (modelFallbacks > 0) parts.push('מודל הוחלף בחלופי');
       if (scansGaveUp > 0) parts.push(scansGaveUp === 1 ? 'סריקה לא רצה' : `${ltr(scansGaveUp)} סריקות לא רצו`);
+      if (researchStopped > 0) {
+        parts.push(researchStopped === 1 ? 'מחקר נעצר מוקדם' : `${ltr(researchStopped)} ריצות מחקר נעצרו מוקדם`);
+      }
       return `סיכום יומי: ${parts.join(', ')}`;
     },
     reasons: {

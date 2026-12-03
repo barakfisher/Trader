@@ -68,7 +68,9 @@ export type FailureCause =
   | 'agent_busy'
   | 'no_model'
   | 'scan_failed'
-  | 'window_closed';
+  | 'window_closed'
+  /** OpenRouter refused the key or the request for a reason it would give again (D444). */
+  | 'provider_refused';
 
 /** What the queue carries for one attempt: a scan's, or a day's research (D290). */
 export interface SlotAttemptJob {
@@ -271,6 +273,12 @@ export async function runSlotAttempt(job: SlotAttemptJob, deps: AttemptDeps): Pr
     await announceModelFallbacks(job.userId, deps.notifier);
     await reviewAfterScan(job.userId, agent, { ai: deps.ai, now: () => now });
     const stats = { outcome: scan.outcome, scanId: scan.scan_id, proposalIds, costMicroUsd: scan.cost_micro_usd };
+    if (scan.outcome === 'provider_refused') {
+      // Asked again, the provider answers the same (D444): the slot gives up now, and
+      // says so now, rather than an hour and two hours later.
+      await finish(runId, job, { ...stats, cause: 'provider_refused', retryable: false, error: scan.error }, deps.notifier, now);
+      return;
+    }
     if (scan.outcome === 'failed') {
       // The scan ran and the model call failed: the provider's trouble, worth another try.
       const cause: FailureCause = /429|rate.?limit/i.test(scan.error ?? '') ? 'rate_limited' : 'scan_failed';

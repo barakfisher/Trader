@@ -51,6 +51,7 @@ import { sweepResearchProposals } from '../../services/researchProposals.js';
 import { announceHeldTradeProposals } from '../../services/tradeProposals.js';
 import { announceCreditOutages } from '../../services/creditOutageNotices.js';
 import { announceCreditWarnings } from '../../services/creditWarningNotices.js';
+import { settleScheduledResearch } from '../../services/scheduledResearch.js';
 import { CREDIT_WATCH_KIND, runCreditWatch } from '../../services/creditWatch.js';
 import { planScheduledScans } from '../../services/scheduledScans.js';
 import { logger } from '../../logger.js';
@@ -327,7 +328,18 @@ async function runForInstallation(context: Context, request: RunRequest): Promis
       const creditNotices = await announceCreditOutages(context.get('notifier'));
       // A warning that credit is running low (D440), held by quiet hours or a mute.
       const creditWarnings = await announceCreditWarnings(context.get('notifier'));
-      return done(runId, 'ok', { expired, research, assistantSuperseded, heldAnnounced, creditNotices, creditWarnings });
+      // How each scheduled research run ended (D445): its attempt says `ok` from
+      // the 202 until this reads the run, and a stop the user must end is said.
+      const researchSettled = await settleScheduledResearch(context.get('notifier'));
+      return done(runId, 'ok', {
+        expired,
+        research,
+        assistantSuperseded,
+        heldAnnounced,
+        creditNotices,
+        creditWarnings,
+        researchSettled,
+      });
     }
 
     if (kind === 'auth_sweep') {

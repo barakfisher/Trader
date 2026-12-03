@@ -63,7 +63,7 @@ from app.llm.base import LLMProvider
 RECHECK_WINDOW = timedelta(days=7)
 #: Tool calls a re-check may make: the briefing already has the quote and findings.
 RECHECK_STEP_LIMIT = 4
-#: Matches `0092_credit_outages.UNANSWERED_OUTCOMES`: these do not use the refresh up.
+#: Matches `0094_provider_refusals.UNANSWERED_OUTCOMES`: these do not use the refresh up.
 UNANSWERED_OUTCOMES = (
     "failed",
     "budget_reached",
@@ -71,6 +71,7 @@ UNANSWERED_OUTCOMES = (
     "own_key_failed",
     "own_key_required",
     "no_credit",
+    "provider_refused",
 )
 #: `proposal_attempts.reason` of an approval refused for a price too far from the agent's (D47).
 PRICE_FAR_FROM_AGENT = "price_far_from_agent"

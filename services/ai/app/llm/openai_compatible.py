@@ -78,6 +78,7 @@ from app.llm.base import (
     LLMRequestError,
     LLMTimeoutError,
     Message,
+    ProviderRefusedError,
     TokenUsage,
     ToolCall,
     ToolResultMessage,
@@ -92,6 +93,7 @@ from app.llm.pricing import (
     estimate_cost_micro_usd,
     price_for,
 )
+from app.llm.provider_status import REFUSED_STATUSES, status_message
 
 log = get_logger("llm.openai_compatible")
 
@@ -464,11 +466,21 @@ class OpenAICompatibleProvider:
                                 status_code=status,
                                 limit=limit,
                             ) from None
-                        raise LLMRequestError(
-                            self.name,
-                            f"HTTP {status}: {body}",
-                            status_code=status,
-                        ) from exc
+                        # Any other refusal: the status and fixed words, never
+                        # the body (D443), which goes to the log only. `from
+                        # None` for the same reason as above.
+                        log.warning(
+                            "llm.provider_refused",
+                            provider=self.name,
+                            status=status,
+                            body=body,
+                        )
+                        error_class = (
+                            ProviderRefusedError if status in REFUSED_STATUSES else LLMRequestError
+                        )
+                        raise error_class(
+                            self.name, status_message(status), status_code=status
+                        ) from None
                     await asyncio.sleep(self._retry_delay(exc.response))
                 except openai.APIError as exc:
                     # A transport failure, or a 200 whose body the package could

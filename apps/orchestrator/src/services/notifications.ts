@@ -56,9 +56,10 @@ export interface NotifiableFinding {
   /**
    * What `ref_id` points at: an observation, a proposal, a narration
    * transition (`narrationWatch.ts`), a model fallback, or the run of a
-   * scheduled scan that gave up (D298).
+   * scheduled scan that gave up (D298), or the run of a scheduled research
+   * that stopped for a reason the user has to act on (D445).
    */
-  refKind: 'observation' | 'proposal' | 'narration' | 'model_fallback' | 'run' | 'open_approval';
+  refKind: 'observation' | 'proposal' | 'narration' | 'model_fallback' | 'run' | 'open_approval' | 'research';
   refId: string;
   severity: string;
   headline: string;
@@ -434,12 +435,16 @@ export async function sendDigest(user: UserRow, notifier: Notifier): Promise<Dig
   // nor is a scheduled scan that gave up (D298).
   // Nor is what the open did with an approval (D398): the message said it, and
   // the digest only counts it.
-  const notices = new Set(['narration', 'model_fallback', 'run', 'open_approval']);
+  // Nor is a scheduled research run that stopped (D445): a line of its own, never
+  // counted with the scans that gave up.
+  const notices = new Set(['narration', 'model_fallback', 'run', 'open_approval', 'research']);
   const findings = pending.filter((entry) => !notices.has(entry.ref_kind));
   const modelFallbacks = pending.filter((entry) => entry.ref_kind === 'model_fallback').length;
   const fallbackLine = modelFallbacks > 0 ? messages.modelFallback.digestLine(modelFallbacks) : null;
   const scansGaveUp = pending.filter((entry) => entry.ref_kind === 'run').length;
   const gaveUpLine = scansGaveUp > 0 ? messages.scheduledScans.digestLine(scansGaveUp) : null;
+  const researchStopped = pending.filter((entry) => entry.ref_kind === 'research').length;
+  const researchLine = researchStopped > 0 ? messages.scheduledResearch.digestLine(researchStopped) : null;
   const openApprovals = pending.filter((entry) => entry.ref_kind === 'open_approval').length;
   const openApprovalLine = openApprovals > 0 ? messages.openApproval.digestLine(openApprovals) : null;
   const narrationLine = renderNarrationLine(
@@ -471,6 +476,7 @@ export async function sendDigest(user: UserRow, notifier: Notifier): Promise<Dig
             modelFallbacks,
             scansGaveUp,
             openApprovals,
+            researchStopped,
           ),
           // The digest names how many findings and of what kind. It does not
           // restate their figures: those were evidence-validated when the
@@ -481,6 +487,7 @@ export async function sendDigest(user: UserRow, notifier: Notifier): Promise<Dig
             narrationLine,
             fallbackLine,
             gaveUpLine,
+            researchLine,
             openApprovalLine,
           ]
             .filter((part): part is string => part !== null)

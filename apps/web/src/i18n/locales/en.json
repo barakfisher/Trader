@@ -1124,7 +1124,8 @@
         "cap_reached": "your monthly safety limit on AI spending is reached.",
         "own_key_failed": "your own OpenRouter key stopped working.",
         "own_key_required": "no OpenRouter key of your own is saved.",
-        "no_credit": "OpenRouter refused the call for lack of credit. Add credit in OpenRouter, or raise the limit on the key, first."
+        "no_credit": "OpenRouter refused the call for lack of credit. Add credit in OpenRouter, or raise the limit on the key, first.",
+        "provider_refused": "OpenRouter refused the API key or the request. Check the key on the Admin page, or your own in Settings, first."
       },
       "refusals": {
         "not_expired": "Only an expired proposal, or one refused because the price moved too far from the agent's, can be re-checked.",
@@ -1746,7 +1747,8 @@
         "cap_reached": "Stopped: your monthly safety limit on AI spending is reached. Scans run again on {{date}}.",
         "own_key_failed": "Stopped: OpenRouter refused your own API key. Settings says why; scans run again once you save a working key.",
         "own_key_required": "Stopped: no OpenRouter key of your own is saved. Add one in Settings.",
-        "no_credit": "Stopped: OpenRouter refused the call for lack of credit. Add credit in OpenRouter, or raise the limit on the key; the next scan tries again by itself."
+        "no_credit": "Stopped: OpenRouter refused the call for lack of credit. Add credit in OpenRouter, or raise the limit on the key; the next scan tries again by itself.",
+        "provider_refused": "Stopped: OpenRouter refused the API key or the request, and asking again would get the same answer. Check the key on the Admin page, or your own in Settings."
       },
       "openProposal": "Review the proposal",
       "refusals": {
@@ -1823,7 +1825,8 @@
         "cap_reached": "Safety limit",
         "own_key_failed": "Key refused",
         "own_key_required": "No key",
-        "no_credit": "No credit"
+        "no_credit": "No credit",
+        "provider_refused": "Key refused"
       },
       "proposed": "{{side}} {{quantity}} {{symbol}}",
       "cost_one": "{{cost}} · {{count}} step",
@@ -1849,7 +1852,8 @@
       "capReached": "Stopped: your monthly safety limit on AI spending was reached. It resets on {{date}}.",
       "ownKeyFailed": "Stopped: OpenRouter refused your own API key during this scan. Settings says why.",
       "ownKeyRequired": "Stopped: no OpenRouter key of your own was saved when this scan ran.",
-      "noCredit": "Stopped: OpenRouter refused the model call for lack of credit during this scan. Add credit in OpenRouter, or raise the limit on the key; nothing needs changing here, and the next scan tries again."
+      "noCredit": "Stopped: OpenRouter refused the model call for lack of credit during this scan. Add credit in OpenRouter, or raise the limit on the key; nothing needs changing here, and the next scan tries again.",
+      "providerRefused": "Stopped: OpenRouter refused the API key or the request during this scan, and asking again would get the same answer, so it was not retried. Check the key on the Admin page, or your own in Settings."
     },
     "sides": {
       "buy": "Buy",
@@ -2315,6 +2319,7 @@
       "own_key_required": "It stopped: there is no working API key of your own.",
       "own_key_failed": "It stopped: OpenRouter refused your saved API key.",
       "no_credit": "It stopped: OpenRouter refused the call for lack of credit. Add credit in OpenRouter, or raise the limit on the key; the next run tries again by itself.",
+      "provider_refused": "It stopped: OpenRouter refused the API key or the request, and asking again would get the same answer. Check the key on the Admin page, or your own in Settings.",
       "safety_limit_reached": "It stopped: your monthly safety limit was reached.",
       "abandoned": "It was interrupted before it finished."
     },

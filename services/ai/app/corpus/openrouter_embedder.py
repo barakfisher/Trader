@@ -64,6 +64,7 @@ from openai import AsyncOpenAI
 
 from app.core.logging import get_logger
 from app.corpus.embeddings import EMBEDDING_DIMENSION, Embedding, EmbeddingError
+from app.llm.provider_status import status_message
 
 log = get_logger("corpus.openrouter_embedder")
 
@@ -159,10 +160,19 @@ class OpenRouterEmbedder:
                     # key, a model that does not exist or a malformed body returns
                     # the same answer however many times we ask.
                     if attempt == 2 or error.status_code not in _RETRYABLE_STATUS:
+                        # The body goes to the log only (D443): OpenRouter's can name
+                        # the installation key's management address and its spend, and
+                        # this error reaches a scan's stored error through a tool call.
+                        log.warning(
+                            "corpus.embedder_refused",
+                            model=self.model,
+                            status=error.status_code,
+                            body=error.response.text[:300],
+                        )
                         raise EmbeddingError(
                             f"{self.model}: embeddings endpoint returned "
-                            f"{error.status_code}: {error.response.text[:200]}"
-                        ) from error
+                            f"{status_message(error.status_code)}"
+                        ) from None
                     log.warning(
                         "corpus.embedder_retry",
                         model=self.model,

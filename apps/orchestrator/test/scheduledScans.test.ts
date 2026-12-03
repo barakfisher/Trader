@@ -67,6 +67,9 @@ vi.mock('../src/db/queries.js', () => ({
   settleNotification: vi.fn(async () => undefined),
   // No credit outage is waiting to be announced unless a test says so (D437).
   listCreditOutageNoticesDue: vi.fn(async () => []),
+  // Scheduled research runs that have ended (D445): none unless a test says so.
+  listResearchAttemptsToSettle: vi.fn(async () => []),
+  settleResearchAttempt: vi.fn(async () => true),
 }));
 
 vi.mock('../src/services/tradeProposals.js', () => ({
@@ -78,6 +81,8 @@ const scheduled = await import('../src/services/scheduledScans.js');
 const { LEGAL_NOT_ACCEPTED, USER_NOT_ACTIVE, accountHold } = await import('../src/services/accountHold.js');
 const { MAX_SLOT_ATTEMPTS, RETRY_AFTER_MS, nextAttempt, planScheduledScans, roundRobin, runSlotAttempt } = scheduled;
 const { creditNoticeText } = await import('../src/services/creditOutageNotices.js');
+const { settleScheduledResearch, toldStop } = await import('../src/services/scheduledResearch.js');
+const { messagesFor } = await import('../src/notify/messages.js');
 
 const SCAN = { scan_id: 's-1', outcome: 'no_trade', steps: 2, cost_micro_usd: 30_000, model: 'm', answer: null, error: null };
 
@@ -354,6 +359,29 @@ describe('one attempt', () => {
     );
   });
 
+  it('gives up at once on a key or request the provider refused, and says why (D444)', async () => {
+    const ai = fakeAi(async () => ({
+      ...SCAN,
+      outcome: 'provider_refused',
+      error: 'ProviderRefusedError: openrouter: HTTP 401: the provider did not accept the key',
+    }));
+    const channel = notifier();
+
+    // The first attempt, with the whole window ahead: still the last one.
+    await runSlotAttempt(job, { ai, notifier: channel, now: () => NOW });
+
+    expect(queries.finishRun).toHaveBeenCalledWith(
+      'run-1',
+      'failed',
+      expect.objectContaining({ outcome: 'provider_refused', cause: 'provider_refused', retryable: false }),
+    );
+    attempts = [{ run_key: 'k', status: 'failed', finished_at: NOW, stats: { retryable: false } }];
+    expect(nextAttempt(attempts, { until: new Date(job.until) }, new Date(NOW.getTime() + RETRY_AFTER_MS))).toBeNull();
+    expect(channel.send).toHaveBeenCalledTimes(1);
+    const sent = (channel.send.mock.calls as unknown as [{ body: string }][])[0]![0];
+    expect(sent.body).toContain(messagesFor(SETTINGS.language).scheduledScans.causes.provider_refused);
+  });
+
   it('takes a spent budget or a paused agent as the answer: nothing to retry, nothing to report', async () => {
     const channel = notifier();
     const ai = fakeAi(async () => {
@@ -511,5 +539,99 @@ describe('the settings', () => {
       expect(loadConfig(env).ENABLE_SCHEDULED_SCANS, String(value)).toBe(expected);
     }
     resetConfigForTests();
+  });
+});
+
+describe('how a scheduled research run ended (D445)', () => {
+  const RESEARCHER = '90000000-0000-0000-0000-0000000000b2';
+  const row = (overrides: Record<string, unknown> = {}) => ({
+    run_id: 'run-r',
+    user_id: USER,
+    agent_id: RESEARCHER,
+    agent_name: 'Scout',
+    run_key: `research:${RESEARCHER}:2026-12-02:1`,
+    research_status: 'done',
+    stop: null,
+    holdings: 22,
+    rated: 22,
+    ...overrides,
+  });
+
+  it('leaves a run that rated every holding ok, and says nothing', async () => {
+    vi.mocked(queries.listResearchAttemptsToSettle).mockResolvedValueOnce([row()] as never);
+    const channel = notifier();
+    const result = await settleScheduledResearch(channel as never, NOW);
+    expect(queries.settleResearchAttempt).toHaveBeenCalledWith('run-r', 'ok', expect.objectContaining({ stop: null }));
+    expect(channel.send).not.toHaveBeenCalled();
+    expect(result).toEqual({ settled: 1, degraded: 0, told: 0 });
+  });
+
+  it.each(['budget_reached', 'time_limit', 'holdings_limit', 'no_credit'])(
+    'marks a run stopped by %s degraded, and does not tell the user',
+    async (stop) => {
+      vi.mocked(queries.listResearchAttemptsToSettle).mockResolvedValueOnce([row({ stop, rated: 14 })] as never);
+      const channel = notifier();
+      const result = await settleScheduledResearch(channel as never, NOW);
+      expect(queries.settleResearchAttempt).toHaveBeenCalledWith('run-r', 'degraded', expect.objectContaining({ stop }));
+      expect(channel.send).not.toHaveBeenCalled();
+      expect(queries.claimNotification).not.toHaveBeenCalled();
+      expect(result.told).toBe(0);
+    },
+  );
+
+  it('marks a run the provider refused degraded and tells the user once, as research', async () => {
+    vi.mocked(queries.listResearchAttemptsToSettle).mockResolvedValueOnce([
+      row({ stop: 'provider_refused', rated: 0 }),
+    ] as never);
+    const channel = notifier();
+    const result = await settleScheduledResearch(channel as never, NOW);
+    expect(queries.settleResearchAttempt).toHaveBeenCalledWith('run-r', 'degraded', expect.anything());
+    expect(queries.claimNotification).toHaveBeenCalledWith(expect.objectContaining({ refKind: 'research', refId: 'run-r' }));
+    const research = messagesFor(SETTINGS.language).scheduledResearch;
+    const expected = research.stopped('Scout', '2026-12-02', 0, 22, research.stops.provider_refused);
+    expect(channel.send).toHaveBeenCalledWith(expect.objectContaining({ title: expected.headline }));
+    expect(result).toEqual({ settled: 1, degraded: 1, told: 1 });
+  });
+
+  it('marks a failed run failed and not retryable, and tells the user', async () => {
+    vi.mocked(queries.listResearchAttemptsToSettle).mockResolvedValueOnce([
+      row({ research_status: 'failed', stop: 'failed: RuntimeError', rated: 3 }),
+    ] as never);
+    const channel = notifier();
+    await settleScheduledResearch(channel as never, NOW);
+    expect(queries.settleResearchAttempt).toHaveBeenCalledWith('run-r', 'failed', expect.anything());
+    expect(channel.send).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['closed', 'disabled'])('settles a %s account\'s run and tells it nothing', async (status) => {
+    vi.mocked(queries.listResearchAttemptsToSettle).mockResolvedValueOnce([row({ stop: 'provider_refused' })] as never);
+    vi.mocked(queries.getUser).mockResolvedValueOnce({ id: USER, status } as never);
+    const channel = notifier();
+    const result = await settleScheduledResearch(channel as never, NOW);
+    expect(queries.settleResearchAttempt).toHaveBeenCalledWith('run-r', 'degraded', expect.anything());
+    expect(queries.claimNotification).not.toHaveBeenCalled();
+    expect(channel.send).not.toHaveBeenCalled();
+    expect(result).toEqual({ settled: 1, degraded: 1, told: 0 });
+  });
+
+  it('says nothing for a run another sweep already settled', async () => {
+    vi.mocked(queries.listResearchAttemptsToSettle).mockResolvedValueOnce([row({ stop: 'provider_refused' })] as never);
+    vi.mocked(queries.settleResearchAttempt).mockResolvedValueOnce(false);
+    const channel = notifier();
+    const result = await settleScheduledResearch(channel as never, NOW);
+    expect(channel.send).not.toHaveBeenCalled();
+    expect(result.settled).toBe(0);
+  });
+
+  it('tells the stops only the user can end, and a failure', () => {
+    expect(toldStop('done', null)).toBeNull();
+    expect(toldStop('done', 'budget_reached')).toBeNull();
+    expect(toldStop('done', 'no_credit')).toBeNull();
+    for (const stop of ['provider_refused', 'no_model', 'own_key_required', 'own_key_failed', 'safety_limit_reached']) {
+      expect(toldStop('done', stop), stop).toBe(stop);
+    }
+    expect(toldStop('failed', 'abandoned')).toBe('abandoned');
+    expect(toldStop('failed', 'failed: KeyError')).toBe('failed');
+    expect(toldStop('done', 'something unknown')).toBe('failed');
   });
 });

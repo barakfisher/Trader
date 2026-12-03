@@ -200,7 +200,7 @@ INSERT INTO user_llm_keys (user_id, ciphertext, last_four, status, failure, fail
   ('00000000-0000-0000-0000-00000000000f', 'not-a-real-token', '9f3e', 'failed', 'rejected', now());
 INSERT INTO user_llm_keys (user_id, ciphertext, last_four) VALUES
   ('00000000-0000-0000-0000-00000000000c', 'not-a-real-token', '77aa');
--- Scans (0043, 0064, 0065, 0068, 0092): one finished with each outcome, both triggers, and one running.
+-- Scans (0043, 0064, 0065, 0068, 0092, 0094): one finished with each outcome, both triggers, and one running.
 INSERT INTO agent_scans (user_id, agent_id, trigger, started_at, finished_at, outcome, steps, cost_micro_usd, model, briefing, transcript, answer, error) VALUES
   ('00000000-0000-0000-0000-00000000000a', '90000000-0000-0000-0000-0000000000a1', 'manual', now() - interval '6 days', now() - interval '6 days', 'trade', 3, 41000, 'm', '{}', '[]', '{"decision": "buy", "symbol": "EQTY", "quantity": "2", "thesis": "t"}', NULL),
   ('00000000-0000-0000-0000-00000000000a', '90000000-0000-0000-0000-0000000000a1', 'schedule', now() - interval '5 days', now() - interval '5 days', 'no_trade', 1, 9000, 'm', '{}', '[]', '{"decision": "none", "thesis": "t"}', NULL),
@@ -211,6 +211,7 @@ INSERT INTO agent_scans (user_id, agent_id, trigger, started_at, finished_at, ou
   ('00000000-0000-0000-0000-00000000000a', '90000000-0000-0000-0000-0000000000a1', 'schedule', now() - interval '3 days', now() - interval '3 days', 'own_key_failed', 0, 0, NULL, '{}', '[]', NULL, 'OwnKeyFailedError: x'),
   ('00000000-0000-0000-0000-00000000000a', '90000000-0000-0000-0000-0000000000a1', 'manual', now() - interval '3 days', now() - interval '3 days', 'own_key_required', 0, 0, NULL, '{}', '[]', NULL, 'OwnKeyRequiredError: x'),
   ('00000000-0000-0000-0000-00000000000a', '90000000-0000-0000-0000-0000000000a1', 'schedule', now() - interval '3 days', now() - interval '3 days', 'no_credit', 0, 0, NULL, '{}', '[]', NULL, 'CreditRefusedError: x'),
+  ('00000000-0000-0000-0000-00000000000a', '90000000-0000-0000-0000-0000000000a1', 'schedule', now() - interval '3 days', now() - interval '3 days', 'provider_refused', 0, 0, NULL, '{}', '[]', NULL, 'ProviderRefusedError: openrouter: HTTP 401: the provider did not accept the key'),
   ('00000000-0000-0000-0000-00000000000a', '90000000-0000-0000-0000-0000000000a1', 'schedule', now() - interval '2 days', now() - interval '2 days', 'step_limit', 12, 380000, 'm', '{}', '[]', NULL, NULL),
   ('00000000-0000-0000-0000-00000000000a', '90000000-0000-0000-0000-0000000000a1', 'manual', now() - interval '1 day', now() - interval '1 day', 'failed', 0, 0, NULL, '{}', '[]', NULL, 'LLMRequestError: x'),
   ('00000000-0000-0000-0000-00000000000a', '90000000-0000-0000-0000-0000000000a2', 'manual', now(), NULL, NULL, 0, 0, NULL, '{}', '[]', NULL, NULL);
@@ -512,3 +513,7 @@ INSERT INTO notifications (user_id, agent_id, channel, ref_kind, ref_id, route, 
   ('00000000-0000-0000-0000-00000000000a', '90000000-0000-0000-0000-0000000000a1', 'telegram', 'credit_warning', 'c1000000-0000-0000-0000-000000000001', 'push', 'above_floor', 'sent', now() - interval '3 hours', 'seed-n-credit-warning');
 INSERT INTO runs (id, kind, run_key, status) VALUES
   ('20000000-0000-0000-0000-0000000000ae', 'credit_watch', 'credit_watch:installation:2026-12-03:13', 'ok');
+-- A scheduled research run that stopped for a reason the user acts on (0094, D446):
+-- the notice points at the research attempt's runs row.
+INSERT INTO notifications (user_id, agent_id, channel, ref_kind, ref_id, route, reason, status, sent_at, dedupe_key) VALUES
+  ('00000000-0000-0000-0000-00000000000a', '90000000-0000-0000-0000-0000000000a1', 'digest', 'research', '20000000-0000-0000-0000-0000000000a7', 'digest', 'quiet_hours', 'pending', NULL, 'seed-n-research');

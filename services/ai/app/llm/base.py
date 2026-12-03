@@ -427,6 +427,18 @@ class CreditRefusedError(LLMRequestError):
         self.limit = limit
 
 
+class ProviderRefusedError(LLMRequestError):
+    """The provider refused the call for a reason that is not credit (D444).
+
+    A 401 (the key is not accepted) or a 403 that names no credit limit (a
+    moderated prompt, a model the key may not use). Asking again sends the same
+    request with the same key, so a scan ends as `provider_refused` and is not
+    retried, and a research run stops at the first one. On a user's own key a
+    401 is `OwnKeyFailedError` instead: that key is marked failed (D206). The
+    message is the status and fixed words, never the provider's body (D443).
+    """
+
+
 class LLMTimeoutError(LLMError):
     """The provider did not answer within the configured timeout."""
 

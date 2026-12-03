@@ -934,6 +934,7 @@ async def replay_scan(context: ToolContext, arguments: Mapping[str, Any]) -> dic
             "user's own monthly safety limit was reached), own_key_failed (OpenRouter refused "
             "the user's own API key), own_key_required (no key of the user's own was saved), "
             "no_credit (OpenRouter refused the call because no credit was left), "
+            "provider_refused (OpenRouter refused the key or the request for another reason), "
             "step_limit, failed"
         ),
     }

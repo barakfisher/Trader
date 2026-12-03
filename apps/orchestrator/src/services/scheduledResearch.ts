@@ -17,15 +17,36 @@
  *
  * **What an attempt does:** asks the AI service to start the run, which
  * answers at once (202) and rates the holdings in the background. The attempt's
- * outcome is whether the run started; the ratings' are the run's own row.
+ * outcome is whether the run started; the ratings' are the run's own row. How
+ * the run ended reaches the attempt's row later (`settleScheduledResearch`, D445).
  */
 
-import { PAYER_REFUSALS, RESEARCH_REFUSALS } from '@traders/shared';
+import {
+  PAYER_REFUSALS,
+  RESEARCH_REFUSALS,
+  RESEARCH_STOPS,
+  RESEARCH_STOPS_TOLD,
+  UI_LANGUAGES,
+  type LocalizedTexts,
+} from '@traders/shared';
 import { AiServiceError, type AiClient } from '@traders/shared/ai';
 
-import { claimRun, finishRun, listSlotAttempts, type ResearchAssignmentRow } from '../db/queries.js';
+import {
+  claimRun,
+  finishRun,
+  getOrCreateUserSettings,
+  getUser,
+  listResearchAttemptsToSettle,
+  listSlotAttempts,
+  settleResearchAttempt,
+  type ResearchAssignmentRow,
+  type ResearchAttemptToSettleRow,
+} from '../db/queries.js';
 import { accountHold } from './accountHold.js';
 import { logger } from '../logger.js';
+import { messagesFor, type NoticeText } from '../notify/messages.js';
+import type { Notifier } from '../notify/notifier.js';
+import { fanOut, settingsForNotification } from './notifications.js';
 import { dueSlots, type DueSlot, type Session } from './scanSchedule.js';
 import type { SlotAttemptJob } from './scheduledScans.js';
 
@@ -113,4 +134,112 @@ export async function runResearchAttempt(job: SlotAttemptJob, deps: { ai: AiClie
     const retryable = !(error instanceof AiServiceError && error.status === 503);
     await finishRun(runId, 'failed', { cause: 'research_failed', retryable, error: detail });
   }
+}
+
+/** Pushes past the default floor, as a scan that gave up does: research the user set did not finish. */
+export const RESEARCH_STOPPED_SEVERITY = 'high';
+
+/** The words for a stop the user is told about; a failure is `failed`. */
+export type ToldResearchStop = (typeof RESEARCH_STOPS_TOLD)[number] | 'failed';
+
+/** Whether a run that ended so is told, and as what; null when it is not told (D445). */
+export function toldStop(researchStatus: 'done' | 'failed', stop: string | null): ToldResearchStop | null {
+  if (researchStatus === 'failed' && (stop === null || !(RESEARCH_STOPS as readonly string[]).includes(stop))) {
+    return 'failed';
+  }
+  if (stop === null) return null;
+  if (!(RESEARCH_STOPS as readonly string[]).includes(stop)) return 'failed';
+  return (RESEARCH_STOPS_TOLD as readonly string[]).includes(stop) ? (stop as ToldResearchStop) : null;
+}
+
+/** The day a research attempt was for, from its key (`research:<agent>:<day>:<n>`). */
+function dayOf(runKey: string): string {
+  return runKey.split(':')[2] ?? runKey;
+}
+
+export interface SettledResearch {
+  settled: number;
+  degraded: number;
+  told: number;
+}
+
+/**
+ * D445: learn how each scheduled research run ended. Its attempt's `runs` row
+ * said `ok` from the 202 alone; now a run that stopped is `degraded` (`failed`
+ * when the run itself failed), and a stop only the user can end is said once,
+ * through `fanOut`, so quiet hours and a mute hold it for the digest, where it
+ * is a line of its own (`ref_kind` `research`, never counted as a scan that
+ * gave up). Runs from the proposal sweep, every 15 minutes. Never throws.
+ */
+export async function settleScheduledResearch(notifier: Notifier, now: Date = new Date()): Promise<SettledResearch> {
+  const result: SettledResearch = { settled: 0, degraded: 0, told: 0 };
+  let rows: ResearchAttemptToSettleRow[];
+  try {
+    rows = await listResearchAttemptsToSettle();
+  } catch (error) {
+    logger().warn({ err: error }, 'scheduled_research.settle_list_failed');
+    return result;
+  }
+  for (const row of rows) {
+    try {
+      const failed = row.research_status === 'failed';
+      const status = failed ? 'failed' : row.stop !== null ? 'degraded' : 'ok';
+      const settled = await settleResearchAttempt(row.run_id, status, {
+        researchStatus: row.research_status,
+        stop: row.stop,
+        rated: row.rated,
+        holdings: row.holdings,
+      });
+      if (!settled) continue;
+      result.settled += 1;
+      if (status !== 'ok') result.degraded += 1;
+      const told = toldStop(row.research_status, row.stop);
+      if (told === null) continue;
+      if (await reportStopped(row, told, notifier, now)) result.told += 1;
+    } catch (error) {
+      // One account's run must not stop the others'.
+      logger().warn({ err: error, runId: row.run_id }, 'scheduled_research.settle_failed');
+    }
+  }
+  if (result.settled > 0) logger().info({ ...result }, 'scheduled_research.settled');
+  return result;
+}
+
+/** The notice in `language`. */
+function stoppedNotice(row: ResearchAttemptToSettleRow, told: ToldResearchStop, language: string): NoticeText {
+  const messages = messagesFor(language).scheduledResearch;
+  return messages.stopped(row.agent_name, dayOf(row.run_key), row.rated, row.holdings, messages.stops[told]);
+}
+
+async function reportStopped(
+  row: ResearchAttemptToSettleRow,
+  told: ToldResearchStop,
+  notifier: Notifier,
+  now: Date,
+): Promise<boolean> {
+  const [settings, user] = await Promise.all([getOrCreateUserSettings(row.user_id), getUser(row.user_id)]);
+  // An account closed (D264) or disabled (D239) since the run began is told nothing more.
+  if (user?.status !== 'active') return false;
+  const localized: LocalizedTexts = {};
+  for (const language of UI_LANGUAGES) {
+    if (language !== 'en') localized[language] = stoppedNotice(row, told, language);
+  }
+  const sent = await fanOut(
+    row.user_id,
+    row.agent_id,
+    [
+      {
+        refKind: 'research',
+        refId: row.run_id,
+        severity: RESEARCH_STOPPED_SEVERITY,
+        ...stoppedNotice(row, told, 'en'),
+        localized,
+      },
+    ],
+    settingsForNotification(settings, user.timezone),
+    notifier,
+    now,
+  );
+  logger().warn({ runId: row.run_id, stop: told, pushed: sent.pushed, deferred: sent.deferred }, 'scheduled_research.stopped');
+  return sent.pushed + sent.deferred > 0;
 }

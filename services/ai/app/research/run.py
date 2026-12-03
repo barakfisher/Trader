@@ -50,6 +50,7 @@ from app.llm.base import (
     MonthlyCapReachedError,
     OwnKeyFailedError,
     OwnKeyRequiredError,
+    ProviderRefusedError,
 )
 from app.research.evidence import holding_evidence, market_evidence
 from app.research.rating import (
@@ -93,6 +94,9 @@ STOP_NO_MODEL = "no_model"
 #: The provider refused a call for lack of credit (D436): the run stops at that
 #: call. On 2026-11-25 a run went on to all 22 holdings and was refused 22 times.
 STOP_NO_CREDIT = "no_credit"
+#: The provider refused a call for another reason it will give again: a key it does not
+#: accept, or a request it will not serve (D444). The run stops at that call too.
+STOP_PROVIDER_REFUSED = "provider_refused"
 #: How a failed holding's problem begins: its call, its sources, or an answer
 #: the output limit cut before it was whole.
 CALL_FAILED = "the model call failed"
@@ -198,6 +202,8 @@ def _payer_stop(error: LLMError) -> str | None:
         return "own_key_failed"
     if isinstance(error, CreditRefusedError):
         return STOP_NO_CREDIT
+    if isinstance(error, ProviderRefusedError):
+        return STOP_PROVIDER_REFUSED
     if isinstance(error, MonthlyCapReachedError):
         return "safety_limit_reached"
     # The installation's daily ceiling, or no model at all: every next call is refused too.

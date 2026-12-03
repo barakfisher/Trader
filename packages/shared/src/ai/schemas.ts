@@ -254,6 +254,7 @@ export const agentScanResponseSchema = z.object({
     'own_key_failed',
     'own_key_required',
     'no_credit',
+    'provider_refused',
   ]),
   steps: z.number().int(),
   cost_micro_usd: z.number().int(),

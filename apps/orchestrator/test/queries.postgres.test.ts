@@ -3342,6 +3342,79 @@ describe.skipIf(DATABASE_URL === '')('queries.ts against Postgres', async () => 
     });
   });
 
+  describe('how a scheduled research run ended (0094, D445)', () => {
+    it('lists each ended run once, the abandoned too, and settles it once', async () => {
+      const pool = getPool();
+      const owner = randomUUID();
+      await pool.query("INSERT INTO users (id, status, llm_cap_micro_usd) VALUES ($1, 'active', 10000000)", [owner]);
+      const analyst = (
+        await pool.query<{ id: string }>(
+          `INSERT INTO agents (user_id, slug, name, budget_minor, state)
+           VALUES ($1, 'settle-analyst', 'Settle analyst', 1000, 'active') RETURNING id`,
+          [owner],
+        )
+      ).rows[0]!.id;
+      try {
+        const researchRun = async (status: string, error: string | null, startedMinutesAgo: number) =>
+          (
+            await pool.query<{ id: string }>(
+              `INSERT INTO research_runs (user_id, agent_id, trigger, status, holdings, rated, error, started_at, finished_at)
+               VALUES ($1, $2, 'schedule', $3, 22, 14, $4, now() - make_interval(mins => $5),
+                       CASE WHEN $3 = 'running' THEN NULL ELSE now() END)
+               RETURNING id`,
+              [owner, analyst, status, error, startedMinutesAgo],
+            )
+          ).rows[0]!.id;
+        const attempt = async (day: string, researchRunId: string) => {
+          const { runId } = await queries.claimRun({
+            userId: owner,
+            agentId: analyst,
+            kind: 'research',
+            runKey: `research:${analyst}:${day}:1`,
+            trigger: 'schedule',
+          });
+          await queries.finishRun(runId!, 'ok', { researchRunId, holdings: 22 });
+          return runId!;
+        };
+        const stopped = await attempt('2026-12-01', await researchRun('done', 'budget_reached', 30));
+        // One run may be running per user: the same row, first live, then left past the limit.
+        const live = await researchRun('running', null, 1);
+        const abandoned = await attempt('2026-12-02', live);
+
+        const mine = async () => (await queries.listResearchAttemptsToSettle()).filter((row) => row.user_id === owner);
+        expect((await mine()).map((row) => row.run_id)).toEqual([stopped]);
+        await pool.query(`UPDATE research_runs SET started_at = now() - make_interval(mins => $2) WHERE id = $1`, [
+          live,
+          RESEARCH_ABANDONED_AFTER_MINUTES + 1,
+        ]);
+        const listed = await mine();
+        expect(listed.map((row) => row.run_id).sort()).toEqual([stopped, abandoned].sort());
+        expect(listed.find((row) => row.run_id === stopped)).toMatchObject({
+          research_status: 'done',
+          stop: 'budget_reached',
+          rated: 14,
+          holdings: 22,
+          agent_name: 'Settle analyst',
+        });
+        expect(listed.find((row) => row.run_id === abandoned)).toMatchObject({ research_status: 'failed', stop: 'abandoned' });
+
+        const outcome = { researchStatus: 'done', stop: 'budget_reached', rated: 14, holdings: 22 };
+        expect(await queries.settleResearchAttempt(stopped, 'degraded', outcome)).toBe(true);
+        expect(await queries.settleResearchAttempt(stopped, 'degraded', outcome)).toBe(false);
+        const row = (await pool.query(`SELECT status, stats FROM runs WHERE id = $1`, [stopped])).rows[0];
+        expect(row.status).toBe('degraded');
+        expect(row.stats).toMatchObject({ ...outcome, retryable: false, holdings: 22 });
+        expect((await mine()).map((entry) => entry.run_id)).toEqual([abandoned]);
+      } finally {
+        // `runs` names the agent without a cascade; its rows go first.
+        await pool.query('DELETE FROM runs WHERE agent_id = $1', [analyst]);
+        await pool.query('DELETE FROM research_runs WHERE agent_id = $1', [analyst]);
+        await pool.query('DELETE FROM agents WHERE id = $1', [analyst]);
+        await pool.query('DELETE FROM users WHERE id = $1', [owner]);
+      }
+    });
+  });
+
   describe('research views as acknowledge-only proposals (0085, D392)', () => {
     it('reads the latest view with the word before it, writes one proposal per rating, and finds a changed one', async () => {
       const pool = getPool();

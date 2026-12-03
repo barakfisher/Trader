@@ -975,6 +975,7 @@ class AgentScanResponse(BaseModel):
         "own_key_failed",
         "own_key_required",
         "no_credit",
+        "provider_refused",
     ]
     steps: int = Field(description="Tool calls made (D15's step limit counts these).")
     cost_micro_usd: int

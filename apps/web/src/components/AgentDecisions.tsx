@@ -73,7 +73,8 @@ function outcomeClass(scan: AgentScanSummary): string {
     scan.outcome === 'failed' ||
     scan.outcome === 'invalid_answer' ||
     scan.outcome === 'rule_rejected' ||
-    scan.outcome === 'own_key_failed'
+    scan.outcome === 'own_key_failed' ||
+    scan.outcome === 'provider_refused'
   ) {
     return 'bg-loss/15 text-loss';
   }
@@ -175,6 +176,7 @@ function ScanDetail({ agentId, scanId }: { agentId: string; scanId: string }) {
       {data.outcome === 'own_key_failed' && <p className="text-loss">{t('agents.decisions.ownKeyFailed')}</p>}
       {data.outcome === 'own_key_required' && <p className="text-warn">{t('agents.decisions.ownKeyRequired')}</p>}
       {data.outcome === 'no_credit' && <p className="text-warn">{t('agents.decisions.noCredit')}</p>}
+      {data.outcome === 'provider_refused' && <p className="text-loss">{t('agents.decisions.providerRefused')}</p>}
       <Briefing briefing={data.briefing} />
       {data.transcript.map((step, index) =>
         isAnswerTurn(step) ? (

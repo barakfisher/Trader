@@ -107,9 +107,26 @@ export const RESEARCH_STOPS = [
   'own_key_failed',
   'safety_limit_reached',
   'no_credit',
+  'provider_refused',
   'abandoned',
 ] as const;
 export type ResearchStop = (typeof RESEARCH_STOPS)[number];
+
+/**
+ * The stops a scheduled run tells the user about, because only they can end them
+ * (D445): a refused or missing key, no model, the safety limit. Not the agent's daily
+ * budget, the time or the holdings limit - limits the user set, and tomorrow's run
+ * goes on - nor `no_credit`, which the credit notice already said (D437). A stop not
+ * in `RESEARCH_STOPS` is a failure, and is told too.
+ */
+export const RESEARCH_STOPS_TOLD = [
+  'provider_refused',
+  'no_model',
+  'own_key_required',
+  'own_key_failed',
+  'safety_limit_reached',
+  'abandoned',
+] as const satisfies readonly ResearchStop[];
 
 export interface ResearchAgent {
   id: string;
