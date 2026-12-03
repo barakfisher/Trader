@@ -4,8 +4,31 @@ Written for a session that has never seen the conversation that built this. The 
 the reasoning behind it is not, and that is what this file is for. Maintained per
 [CLAUDE.md](../CLAUDE.md) "Session management & memory".
 
-Updated: 2026-12-02 - **Credit alerts, PR 1 of 2: a call refused for lack of credit says so, stops the run at
-once and tells the user at once (#410, D436-D438, VERSION 0.0.20, migration `0092`). Not deployed.**
+Updated: 2026-12-03 - **#409 and #410 are deployed, compose and production: `0c77bb9`, VERSION 0.0.20, head
+`0092`. Documentation only (this PR, #411); no code, no decision.**
+- **#410 was merged (`0c77bb9`, squash) and deployed 2026-12-03 about 06:40 UTC**, each on the user's word, compose
+  first and then production, both databases backed up first. CI was 5 of 5; `alembic heads` on fresh `main`
+  showed one head. Read on both after the deploy: head `0092`, `llm_credit_outages` there and empty,
+  `traders_app` may write to it, `GET /settings/credit-outages` answers 401 without a session, no error in the
+  orchestrator's or the AI service's log. On production the first five runs after it ended `ok`.
+- **#409 was deployed 2026-12-02 16:24 UTC by its own session**, two minutes after its merge; the entry
+  below was written before that and says "Not deployed". The server's own `git reflog` is where that was
+  read. Since then every `portfolio_scan` on production ended `ok` (58 by 06:50 UTC on 12-03, the whole
+  installation), where half of the day before were `degraded`.
+- **Lesson: a handoff entry is written before its PR's deploy, so "Not deployed" on `main` is the state at
+  the time of writing, not now.** This session told the user production was still without #409 because the
+  handoff said so. Read the server before saying what it runs: `ssh traders-prod 'cd ~/traders && git log
+  --oneline -1'`, or its reflog for when.
+- **Still not seen, and only a real refusal shows them:** a credit notice on Telegram, the banner on the
+  running app, the "No credit" chip on the Decisions tab, the Research page's stop line. The browser pane was
+  not signed in to production on 12-03, so no signed-in screen was looked at after the deploy.
+- **The user's own steps, still open:** top up the OpenRouter account (about 8 trading days of balance were
+  left on 12-02, and the warning ahead is PR 2, not built); create a personal key with a monthly limit and
+  save it in Settings.
+- **One merge since the handoff of #409.**
+
+Earlier: 2026-12-02 - **Credit alerts, PR 1 of 2: a call refused for lack of credit says so, stops the run at
+once and tells the user at once (#410, D436-D438, VERSION 0.0.20, migration `0092`). Deployed since (above).**
 - **Numbered twice.** This work was written as D434-D436, then D435-D437, and each time another session's PR
   merged first with the same number (#408, #409). The numbers here are the third set; a note or a commit
   message that says otherwise is older.
@@ -56,7 +79,7 @@ once and tells the user at once (#410, D436-D438, VERSION 0.0.20, migration `009
 
 Earlier the same day - **#408 is deployed, the plan from the weekly reading is down to two repairs, and
 the second is here: target weights nobody set no longer mark a scan `degraded` (#409, D435, VERSION 0.0.19, no
-migration). Not deployed.**
+migration). Deployed since (the top of this file).**
 - **#408 is merged (`ecb82fe`) and deployed, compose first and then production, 2026-12-02 about 09:57 UTC**, on
   the user's word ("merge and deploy when CI is green"; CI was 5 of 5). Both databases backed up first; both at
   `ecb82fe`, 0.0.18, head `0091`. Read on production four hours later (13:57 UTC): all 60 runs since the deploy
@@ -9319,9 +9342,9 @@ grant tests fail for the wrong reason.
 
 ### Next session: credit alerts, PR 2 - the warning ahead (written 2026-12-02)
 
-**State:** PR 1 (#410, D436-D438, `0092`) is on `main` once merged and is not deployed. No grant is open:
-every commit, merge and deploy is asked for, compose first. `0092` was walked over a copy of compose's
-database (the top of this file); read `alembic heads` on a fresh `main` right before the merge.
+**State:** PR 1 (#410, D436-D438, `0092`) is merged and deployed to compose and production (`0c77bb9`,
+0.0.20, head `0092`, 2026-12-03). No grant is open: every commit, merge and deploy is asked for, compose
+first.
 
 **Next, on the user's word:** PR 2, decisions from D439. An hourly scheduled read, free, of each key's limit
 (`GET /key`) and its account's balance (`GET /credits`), for the installation's key and every valid saved
@@ -9340,11 +9363,10 @@ lists it): into PR 2 here, or a PR of its own. It was left to this work and is n
 
 ### Next session: after the weekly reading (written 2026-12-02)
 
-**State:** #408 (D434) is deployed to compose and production (`ecb82fe`, 0.0.18, head `0091`). #409 (D435) is
-on `main` once merged and is not deployed. No grant is open: every commit, merge and deploy is asked for,
-compose first.
+**State:** #408 (D434) and #409 (D435) are deployed to compose and production (2026-12-02). No grant is
+open: every commit, merge and deploy is asked for, compose first.
 
-**Next, each on the user's word:** deploy #409. On Monday 2026-12-07 read production for a narration prompt
+**Next, each on the user's word:** on Monday 2026-12-07 read production for a narration prompt
 sent twice (the top of this file says how). Ask the user the one open question from the reading: how old a
 research rating may get before it is rated again. The refused-key and credit work belongs to the session on
 `claude/credit-alerts-failure-reporting-8d9672`; do not start it from the plan in the entry of 2026-12-02.
