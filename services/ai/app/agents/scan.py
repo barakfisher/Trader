@@ -69,6 +69,7 @@ from app.llm.base import (
     MonthlyCapReachedError,
     OwnKeyFailedError,
     OwnKeyRequiredError,
+    ProviderRefusedError,
     UserMessage,
 )
 from app.llm.tool_loop import LoopState, LoopStop, run_tool_loop
@@ -577,6 +578,10 @@ def _outcome_for(stop: LoopStop) -> ScanOutcome:
     if isinstance(stop.cause, CreditRefusedError):
         # Whoever's key it was: paying fixes it, a retry does not (D436).
         return "no_credit"
+    if isinstance(stop.cause, ProviderRefusedError):
+        # A key the provider does not accept, or a request it will not serve:
+        # asked again, it answers the same (D444).
+        return "provider_refused"
     return stop.end if stop.end != "answer" else "failed"
 
 

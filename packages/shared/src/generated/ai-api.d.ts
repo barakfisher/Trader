@@ -740,7 +740,7 @@ export interface components {
              * Outcome
              * @enum {string}
              */
-            outcome: "trade" | "no_trade" | "invalid_answer" | "budget_reached" | "step_limit" | "failed" | "rule_rejected" | "cap_reached" | "own_key_failed" | "own_key_required" | "no_credit";
+            outcome: "trade" | "no_trade" | "invalid_answer" | "budget_reached" | "step_limit" | "failed" | "rule_rejected" | "cap_reached" | "own_key_failed" | "own_key_required" | "no_credit" | "provider_refused";
             /**
              * Scan Id
              * Format: uuid

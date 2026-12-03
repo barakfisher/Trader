@@ -35,6 +35,7 @@ from sqlalchemy.engine import Engine
 
 from app.config import Settings
 from app.core.logging import get_logger
+from app.llm.provider_status import status_message
 
 log = get_logger("installation_keys")
 
@@ -222,8 +223,6 @@ async def check_key(
         )
     if response.is_success:
         return TestResult(ok=True, detail=None, checked_at=now)
-    return TestResult(
-        ok=False,
-        detail=redact(f"HTTP {response.status_code}: {response.text[:200]}"),
-        checked_at=now,
-    )
+    # The status and fixed words, never the provider's body (D443): it can name
+    # the key's management address and its spend.
+    return TestResult(ok=False, detail=status_message(response.status_code), checked_at=now)

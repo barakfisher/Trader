@@ -158,3 +158,63 @@ export function listActiveResearchAssignments(userIds: string[]): Promise<Resear
     [userIds],
   );
 }
+
+/**
+ * A scheduled research attempt whose run has ended, not yet settled (D445). The
+ * attempt's `runs` row was finished `ok` when the AI service answered 202 and
+ * names the run in `stats.researchRunId`; how the run ended is read here, once
+ * it has. A run left `running` past `RESEARCH_ABANDONED_AFTER_MINUTES` has ended
+ * too, as `abandoned`, as the Research page reads it.
+ */
+export interface ResearchAttemptToSettleRow {
+  run_id: string;
+  user_id: string;
+  agent_id: string;
+  agent_name: string;
+  run_key: string;
+  research_status: 'done' | 'failed';
+  stop: string | null;
+  holdings: number;
+  rated: number;
+}
+
+export function listResearchAttemptsToSettle(): Promise<ResearchAttemptToSettleRow[]> {
+  return query<ResearchAttemptToSettleRow>(
+    `-- agent-blind: an installation sweep over every account's scheduled research attempts.
+     SELECT r.id AS run_id, r.user_id, r.agent_id, a.name AS agent_name, r.run_key,
+            CASE WHEN rr.status = 'running' THEN 'failed' ELSE rr.status END AS research_status,
+            CASE WHEN rr.status = 'running' THEN 'abandoned' ELSE rr.error END AS stop,
+            rr.holdings, rr.rated
+       FROM runs r
+       JOIN research_runs rr
+         ON rr.id = (r.stats->>'researchRunId')::uuid AND rr.user_id = r.user_id
+       JOIN agents a ON a.id = r.agent_id AND a.user_id = r.user_id
+      WHERE r.kind = 'research' AND r.status = 'ok'
+        AND r.stats ? 'researchRunId' AND NOT r.stats ? 'researchStatus'
+        AND (rr.status <> 'running' OR rr.started_at < now() - make_interval(mins => $1))
+      ORDER BY r.started_at`,
+    [RESEARCH_ABANDONED_AFTER_MINUTES],
+  );
+}
+
+/**
+ * Record how the attempt's run ended, once: false when another sweep already did.
+ * A run that stopped makes the attempt `degraded`, one that failed `failed`; neither
+ * is retried, because `stats.retryable` is false (D69's rule reads it).
+ */
+export async function settleResearchAttempt(
+  runId: string,
+  status: 'ok' | 'degraded' | 'failed',
+  outcome: { researchStatus: string; stop: string | null; rated: number; holdings: number },
+): Promise<boolean> {
+  const row = await queryOne<{ id: string }>(
+    `-- agent-blind: addressed by the run's own id.
+     UPDATE runs
+        SET status = $2,
+            stats = stats || jsonb_build_object('retryable', false) || $3::jsonb
+      WHERE id = $1 AND status = 'ok' AND NOT stats ? 'researchStatus'
+      RETURNING id`,
+    [runId, status, JSON.stringify(outcome)],
+  );
+  return row !== null;
+}

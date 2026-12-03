@@ -14,6 +14,7 @@ from app.installation_keys import (
     key_statuses,
     redact,
 )
+from app.llm.provider_status import status_message
 
 SECRET = "sk-or-v1-0123456789abcdef0123456789abcdef0123456789abcdef"
 
@@ -130,3 +131,13 @@ def test_both_routes_need_the_internal_key():
     client = TestClient(app)
     assert client.get("/installation/keys").status_code in (401, 403)
     assert client.post("/installation/keys/OPENROUTER_API_KEY/test").status_code in (401, 403)
+
+
+async def test_a_refused_key_test_shows_none_of_the_providers_body():
+    # D443: the body can name the key's management address and its spend.
+    body = '{"error": {"message": "User not found. Manage it at https://openrouter.test/keys"}}'
+    transport, _ = _transport(401, body)
+    result = await check_key(
+        "OPENROUTER_API_KEY", _settings(openrouter_api_key=SECRET), transport=transport
+    )
+    assert result is not None and result.detail == status_message(401)

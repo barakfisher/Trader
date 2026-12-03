@@ -46,11 +46,13 @@ from app.llm.base import (
     LLMUnavailableError,
     MonthlyCapReachedError,
     OwnKeyRequiredError,
+    ProviderRefusedError,
     TokenUsage,
     ToolCall,
     UserMessage,
 )
 from app.llm.credit_refusal import PAYMENT_REQUIRED
+from app.llm.provider_status import UNAUTHORIZED, status_message
 from app.models import DailyClose
 from tests.integration.conftest import REPO_ROOT, run_script
 from tests.integration.test_agent_tools_sql import ScriptedMarket
@@ -990,6 +992,20 @@ async def test_a_credit_refusal_is_an_outcome_and_is_not_asked_again(
     assert turn.text == NO_REPLY_TEXT["no_credit"]
     assert len(llm.sent) == 1
     assert [m.outcome for m in _stored(loaded, turn.conversation_id)] == [None, "no_credit"]
+
+
+async def test_a_refused_key_fails_the_turn_and_is_not_asked_again(
+    loaded: Engine, account: dict[str, Any]
+) -> None:
+    refused = ProviderRefusedError(
+        "scripted", status_message(UNAUTHORIZED), status_code=UNAUTHORIZED
+    )
+    llm = ScriptedLLM(refused)
+    turn = await _ask(loaded, account, llm, "How is my portfolio?")
+
+    # D444: the provider answers a second call the same way.
+    assert turn.outcome == "failed"
+    assert len(llm.sent) == 1
 
 
 async def test_no_model_is_an_outcome_and_the_question_is_kept(

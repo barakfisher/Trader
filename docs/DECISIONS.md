@@ -453,3 +453,7 @@ while this file is out of date.
 | 440 | A warning is a row a reading opens for a key and a level, and only a rise in what is left closes it |
 | 441 | The warning is told like an outage, once a level, and one account behind both of the admin's keys is one message |
 | 442 | The Admin page shows the last scheduled reading beside the live balance |
+| 443 | No stored error keeps the provider's body; the ones already stored are rewritten |
+| 444 | A 401, or a 403 that is not about credit, is `provider_refused`: the scan ends and its slot gives up at once; research stops at the first |
+| 445 | A scheduled research attempt learns how its run ended; any stop makes it `degraded`, and only a stop the user must end is told |
+| 446 | A research notice is its own kind, `research`, with its own digest line |

@@ -4,7 +4,47 @@ Written for a session that has never seen the conversation that built this. The 
 the reasoning behind it is not, and that is what this file is for. Maintained per
 [CLAUDE.md](../CLAUDE.md) "Session management & memory".
 
-Updated: 2026-12-03 - **Credit alerts, PR 2 of 2: the warning ahead. Every key's credit is read hourly and a
+Updated: 2026-12-03 - **The refused-key leftovers of the weekly reading: no provider body is stored or shown,
+a non-credit refusal stops at once and is said, and a scheduled research run that stopped is marked and, when
+the user must act, told (#414, D443-D446, VERSION 0.0.22, migration `0094`). Not merged, not deployed.**
+- **The user's answers, one question at a time (2026-12-03):** (1) the provider bodies already stored are
+  rewritten by a migration; (2) a 401 or a non-credit 403 ends the scan and its slot gives up at once through
+  the existing give-up notice, research stops at the first, no outage row; (3) research tells only the stops
+  the user must end. Scope and acceptance criteria were approved before any code.
+- **Measured first (production, SELECT only, 2026-12-03):** no 401 and no non-credit 403 has ever reached
+  production. 127 rows held OpenRouter's body, all the 403 "Key limit exceeded" of 11-25..27: 9
+  `agent_scans.error` (the agent's page and the export), 9 `runs.stats.error`, 67 `llm_calls.error` (Admin),
+  42 `research_ratings.problems`. Only scans ever wrote a `run` notice (3, all genuine), so the digest's
+  miscount was latent. 14 of the last 16 scheduled research runs stopped `budget_reached` at 13-15 of 22: why
+  research tells only some stops.
+- **What changed.** AI service: `provider_status.py` (fixed words for a status), `ProviderRefusedError`, scan
+  outcome and research stop `provider_refused`, no body in any error message or the Admin key test, `0094`.
+  Orchestrator: a `provider_refused` scan is `failed`, not retryable, and its give-up notice goes out at once;
+  `settleScheduledResearch` in the proposal sweep; notice kind `research` and its own digest line. Web: the
+  "Key refused" chip and line on the scans tab, the Research page's stop line, both languages.
+- **The security review found what the tests did not:** the embedder (`openrouter_embedder.py`) put the
+  first 200 characters of the body into its error, and a scan's tool call stores that error - on any user's
+  scan, because the embedder runs on the installation's key. The lesson: a body leaks through every client
+  of the provider, not only the chat one; grep `response.text` when a provider is added. Production held no
+  row in that form (measured); `0094` rewrites it anyway. The same review stopped Ask repeating a refused
+  call and a closed account's research notice.
+- **Renamed on the way:** the user was shown `key_refused`; the code says `provider_refused`, because a 403
+  is also a refused request (D444).
+- **Verified:** Python unit suite (1,512) and ruff; the Python integration suite on `traders-eval-ci` (401,
+  with the migration walk and `test_provider_body_scrub_sql.py`), then the migration walk, the scrub and the
+  Ask tests again after the review's fixes; orchestrator (1,834), web (859) and shared (70) suites and
+  typecheck; orchestrator Postgres tests as `traders_app` (172), as CI runs them. An independent security
+  review; its findings are fixed here. The scans tab and the Research page were looked at against a fixture API (not
+  the stack), English at desktop, Hebrew at 375 px.
+- **Not verified:** no real 401 from OpenRouter (the tests hold made-up bodies with the same parts), no
+  Telegram message sent, `0094` not yet walked over a copy of compose's or production's database - that is
+  the first step of the deploy, before either is touched.
+- **The deploy, when the user says so, compose first:** back up; walk `0094` up, down, up over a copy; deploy;
+  then `SELECT count(*) FROM agent_scans WHERE error ~ 'openrouter.ai/'` (and the same on `llm_calls`,
+  `runs.stats::text`, `research_ratings.problems::text`) must be 0. The next scheduled research run's
+  attempt should gain `stats.researchStatus` within 15 minutes of the run's end.
+
+Earlier: 2026-12-03 - **Credit alerts, PR 2 of 2: the warning ahead. Every key's credit is read hourly and a
 low one is said before any call is refused (#412, D439-D442, VERSION 0.0.21, migration `0093`). Merged as
 `cdcb1f5` and deployed to compose, then production, on 2026-12-03.**
 - **The user's answers this session:** the three leftovers of the weekly reading (a 401 or a non-credit 403
@@ -8091,6 +8131,58 @@ Settings, because a collapsed row's height depends on the sizing rule (the user,
     `llm_credit_readings` row of the installation's key: the key's limit and what is left of it, the
     account's, which binds, the pace and its basis, the days left, when it was read, and whether that read
     failed. Days left are shown as the warning computed them, so the page and the message agree.
+443. **No stored error keeps the provider's body; the ones already stored are rewritten** (refused-key
+    leftovers, #414, the user's answer 1, 2026-12-03). An error from the provider is stored and shown as
+    `HTTP <status>: <fixed words>` (`provider_status.py`); the body goes to the service's log only, and the
+    SDK's error is dropped from the chain (`from None`) as D436 does for credit. That covers a scan's error,
+    `runs.stats.error`, `llm_calls.error` (the Admin page), a research rating's problems, the Admin key
+    test, and the embedder's error (`returned <status>: ...`), which a scan stores when a tool call's
+    embedding fails - on any user's scan, since the embedder always runs on the installation's key. Migration `0094` rewrote what production held on 2026-12-03: 9 scans (on the agent's page and in the
+    account export), their 9 attempts, 67 calls and 42 ratings, all the 403 "Key limit exceeded" of 11-25..27,
+    which named the key's management address and its spend; it rewrites the embedder's form too, of which
+    production held none. A body that names a limit becomes `no credit left
+    (<limit> limit)`, the words #410 stores; any other `the provider returned an error`. Not undone by the
+    downgrade.
+    - *Rejected:* leaving the old rows. The agent's page and the export would keep the address after the fix.
+    - *Rejected:* hiding the body when it is read. The rows keep it, and every new reader has to remember.
+    - *Rejected:* removing only what looks like an address. The spend stays, and a moderation refusal quotes
+      the user's own text, which the Admin page would then show across accounts.
+    - **Kept on purpose:** a 429 still says `HTTP 429`, which the orchestrator reads to say "rate limited".
+444. **A 401, or a 403 that is not about credit, is `provider_refused`: the scan ends and its slot gives up at
+    once; research stops at the first** (#414, the user's answer 2, 2026-12-03). `ProviderRefusedError`
+    is raised for both, on either key; a 401 on a user's own key is still `OwnKeyFailedError` and marks the
+    key (D206). A scheduled scan that ends `provider_refused` is `failed`, not retryable, and the existing
+    give-up notice (D74) goes out on the first attempt with its own cause. A re-check that ends so does not use
+    the proposal's one re-check up (D213). Ask ends the turn `failed` without its one repair (as for credit),
+    and the instruction check `failed`, as before, without the body. Measured first: no 401 and no such 403 has ever reached production.
+    - *Rejected:* an outage row with a start and an end, as for credit (D437). A 403 that is not about credit
+      is often one prompt's refusal or one model's: an outage would open and close with the next call.
+    - *Rejected:* three attempts, as before. The provider gives the same answer an hour later.
+    - **The name is `provider_refused`, not `key_refused`** (the name the user was shown): a 403 is also a
+      refused request, not only a refused key.
+    - **The cost:** while a key is dead, every scheduled scan sends one message (about three a day on
+      production); quiet hours hold them for the digest.
+445. **A scheduled research attempt learns how its run ended; any stop makes it `degraded`, and only a stop
+    the user must end is told** (#414, the user's answer 3, 2026-12-03). The attempt's `runs` row is
+    finished `ok` from the 202, as before; the 15-minute proposal sweep then reads the `research_runs` row
+    it names, once that run has ended (or was abandoned), and writes `researchStatus`, `stop`, `rated` and
+    `retryable: false` into it: `degraded` for a stop, `failed` for a failed run. An account closed or
+    disabled since the run began is settled and told nothing. Told, through `fanOut`:
+    `provider_refused`, `no_model`, a missing or refused own key, the safety limit, an abandoned or failed
+    run (`RESEARCH_STOPS_TOLD`). Not told: the agent's daily budget, the time and holdings limits, and
+    `no_credit` (D437 said it).
+    - *Measured:* 14 of the last 16 scheduled runs on production stopped `budget_reached` after 13-15 of 22
+      holdings. Told, that is a message every market day about a limit the user set.
+    - *Rejected:* telling nothing. Then a refused key stops research for good and only the page says so.
+    - *Rejected:* keeping the attempt `running` until the research ends. Its worker would have to wait for, or
+      poll, a run in another service, which is what the 202 is there to avoid; and a `running` row nobody
+      heartbeats is reclaimed as dead after 30 minutes.
+446. **A research notice is its own kind, `research`, with its own digest line** (#414, 2026-12-03). The
+    digest counts `run` notices as scans that gave up and `research` notices apart, in its title and its
+    body. Measured: until now only a scan's give-up ever wrote a `run` notice (3 on production, all on
+    11-27), so the miscount the weekly reading saw would have begun with D445.
+    - *Rejected:* a `run` notice told apart by the `runs` row's kind. The digest reads notification rows
+      only, and a join to choose a sentence is one more place for the count to go wrong.
 
 ## Bugs that cost real time, and the lesson from each
 
@@ -9442,7 +9534,20 @@ grant tests fail for the wrong reason.
 
 ## Where to go next
 
-### Next session: the refused-key leftovers (written 2026-12-03)
+### Next session: after the refused-key leftovers (written 2026-12-03)
+
+**State:** #414 (D443-D446, `0094`, 0.0.22) is the top of this file: open, not merged, not deployed. No
+grant is open: every merge and deploy is asked for, compose first, and `0094` walked over a copy of each
+database before it is touched (the top entry says what to read after).
+
+**Next, each on the user's word:** merge and deploy #414. Still open from #412, not this work's: a personal
+key OpenRouter refuses (401) but still marked `valid` keeps the hourly `credit_watch` run `degraded` (compose
+has one); a non-admin whose key sits on the installation's OpenRouter account sees that account's balance;
+`account_ref` is a plain SHA-256, not an HMAC. On Monday 2026-12-07, the narration loop check (the entry of
+2026-12-02 says how), and the open question of how old a research rating may get - which is also why
+research stops `budget_reached` every day.
+
+### Done: the refused-key leftovers (written 2026-12-03)
 
 **State:** credit alerts PR 2 (#412, D439-D442, `0093`) is the top of this file, merged and deployed to
 compose and production on 2026-12-03. No grant is open: every commit, merge and deploy is asked for,

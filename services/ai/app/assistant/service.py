@@ -46,6 +46,7 @@ from app.llm.base import (
     MonthlyCapReachedError,
     OwnKeyFailedError,
     OwnKeyRequiredError,
+    ProviderRefusedError,
     UserMessage,
 )
 from app.llm.tool_loop import LoopState, run_tool_loop
@@ -360,6 +361,12 @@ async def _converse(
         if isinstance(stop.cause, CreditRefusedError):
             # Not repaired either: a second call is refused the same way (D436).
             turn.outcome = "no_credit"
+            return
+        if isinstance(stop.cause, ProviderRefusedError):
+            # Not repaired: the provider refuses the key, and asked again answers the
+            # same (D444). The turn fails as any other; its problem is fixed words.
+            turn.outcome = "failed"
+            turn.problems = [stop.error or stop.end]
             return
         if stop.end != "answer" or stop.reply is None:
             turn.outcome = "no_model" if isinstance(stop.cause, LLMUnavailableError) else "failed"

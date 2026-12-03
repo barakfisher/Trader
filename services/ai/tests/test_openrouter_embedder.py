@@ -16,6 +16,7 @@ retrieval - would report success.
 from __future__ import annotations
 
 import asyncio
+import json
 
 import httpx
 import pytest
@@ -24,6 +25,7 @@ from app.config import Settings
 from app.corpus.embedder_factory import EmbedderConfigurationError, build_embedder
 from app.corpus.embeddings import EMBEDDING_DIMENSION, EmbeddingError
 from app.corpus.openrouter_embedder import OpenRouterEmbedder
+from app.llm.provider_status import status_message
 
 #: A unit vector of the declared width, which is what a healthy call returns.
 UNIT = [1.0] + [0.0] * (EMBEDDING_DIMENSION - 1)
@@ -248,3 +250,25 @@ def test_the_configured_model_is_honoured() -> None:
     )
 
     assert build_embedder(settings).model == "qwen/qwen3-embedding-8b"
+
+
+def test_a_refusal_keeps_the_providers_body_out_of_the_error() -> None:
+    """The body is logged, never raised (D443).
+
+    The embedder runs on the installation's key inside a scan's tool call, so
+    its error is stored as the scan's error - on any user's scan. OpenRouter's
+    key-limit body names the key's management address and its spend.
+    """
+    address = "https://openrouter.ai/settings/keys"
+    message = f"Key limit exceeded. Manage it using {address}. $10.04 of $10.00 used"
+    body = json.dumps({"error": {"message": message, "code": 403}})
+    embedder = _embedder(lambda _request: httpx.Response(403, text=body))
+
+    with pytest.raises(EmbeddingError) as error:
+        asyncio.run(embedder.embed_query("x"))
+
+    assert (
+        str(error.value) == f"{embedder.model}: embeddings endpoint returned {status_message(403)}"
+    )
+    assert error.value.__suppress_context__
+    assert error.value.__cause__ is None

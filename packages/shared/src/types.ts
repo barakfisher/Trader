@@ -297,7 +297,9 @@ export type AgentScanOutcome =
   /** The user has no working key of their own, and nothing falls back (D245). */
   | 'own_key_required'
   /** OpenRouter refused a call because no credit was left, on whoever's key (D436). */
-  | 'no_credit';
+  | 'no_credit'
+  /** OpenRouter refused the key or the request for another reason it would give again (D444). */
+  | 'provider_refused';
 
 /** One scan, as a row of the *Decisions* tab (D50). */
 /** What started a scan: a person, the schedule, or a re-check of an expired proposal (D212). */
@@ -2395,6 +2397,7 @@ export const RECHECK_UNANSWERED = [
   'own_key_failed',
   'own_key_required',
   'no_credit',
+  'provider_refused',
 ] as const;
 export type RecheckUnanswered = (typeof RECHECK_UNANSWERED)[number];
 
