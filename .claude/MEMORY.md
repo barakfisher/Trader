@@ -5,8 +5,8 @@ the reasoning behind it is not, and that is what this file is for. Maintained pe
 [CLAUDE.md](../CLAUDE.md) "Session management & memory".
 
 Updated: 2026-12-03 - **Credit alerts, PR 2 of 2: the warning ahead. Every key's credit is read hourly and a
-low one is said before any call is refused (D439-D442, migration `0093`). Not committed or deployed when this
-was written.**
+low one is said before any call is refused (#412, D439-D442, VERSION 0.0.21, migration `0093`). Not merged or
+deployed when this was written.**
 - **The user's answers this session:** the three leftovers of the weekly reading (a 401 or a non-credit 403
   on the installation's key retried and stored with the provider's body; the digest counting every `run`
   notice as a scan that gave up; research's `runs` row saying `ok`) go to **a PR of their own, right after
@@ -8033,7 +8033,7 @@ Settings, because a collapsed row's height depends on the sizing rule (the user,
       a key may be called, and they can disagree.
     - *The cost:* a key with no credit is called once a run until it is topped up. A refused call is free.
 439. **The warning ahead reads both of OpenRouter's limits every hour and keeps each reading; what is left is
-    the lower, and the pace is the difference between readings** (credit alerts PR 2, the user, 2026-12-03).
+    the lower, and the pace is the difference between readings** (credit alerts PR 2, #412, the user, 2026-12-03).
     `credit_watch`, an hourly installation run, has the AI service read `GET /key` and `GET /credits` (both
     free) for the installation's key and every valid saved personal key, and write one `llm_credit_readings`
     row a key (`0093`), `unreadable` when either read failed. What is left is the key's `limit_remaining` or
@@ -8054,7 +8054,7 @@ Settings, because a collapsed row's height depends on the sizing rule (the user,
       the 5-day line. `GET /key` now also reports `budgets` and `effective_budget` (scope `key_limit`); a
       workspace's budget may be readable ahead now. Not read, by agreement.
 440. **A warning is a row a reading opens for a key and a level, and only a rise in what is left closes it**
-    (credit alerts PR 2, the user's answer 1, 2026-12-02). Level 1 at under $5 or 5 days at the pace, level 2
+    (credit alerts PR 2, #412, the user's answer 1, 2026-12-02). Level 1 at under $5 or 5 days at the pace, level 2
     at under $1 or 1 day; `llm_credit_warnings` has at most one open row a key and level. A reading that
     reaches a level opens what is not open (a drop straight past both opens both, and only level 2 is sent);
     a reading below the warning's level whose remainder is above **the lowest any reading left since the
@@ -8068,7 +8068,7 @@ Settings, because a collapsed row's height depends on the sizing rule (the user,
     - **A key no longer there** (removed, failed, or no installation key) has its warnings closed; a key not
       read this hour has them left as they are.
 441. **The warning is told like an outage, once a level, and one account behind both of the admin's keys
-    is one message** (credit alerts PR 2, the user's answers 2 and 4, 2026-12-02). The installation's key's
+    is one message** (credit alerts PR 2, #412, the user's answers 2 and 4, 2026-12-02). The installation's key's
     warnings go to every active admin, a personal key's to its owner; claim, send, settle on `notifications`
     (`credit_warning`); held by quiet hours and a mute and sent by the next sweep after they end (as D437).
     Two open warnings of the same level, both bound by the account and on the same account, are one message
@@ -8079,7 +8079,7 @@ Settings, because a collapsed row's height depends on the sizing rule (the user,
     - *Rejected:* comparing the two balances to guess the account. Two accounts can hold the same amount.
     - **A key without `creator_user_id`** is its own account: at worst a second message, never a missed one.
 442. **The Admin page shows the last scheduled reading beside the live balance** (credit alerts PR 2,
-    2026-12-03). `GET /llm/credits` keeps its live read (a top-up shows on reload, D360) and adds the latest
+    #412, 2026-12-03). `GET /llm/credits` keeps its live read (a top-up shows on reload, D360) and adds the latest
     `llm_credit_readings` row of the installation's key: the key's limit and what is left of it, the
     account's, which binds, the pace and its basis, the days left, when it was read, and whether that read
     failed. Days left are shown as the warning computed them, so the page and the message agree.
