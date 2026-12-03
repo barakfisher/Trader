@@ -196,11 +196,11 @@ INSERT INTO llm_calls (user_id, agent_id, purpose, provider, model, outcome, lat
 INSERT INTO llm_calls (user_id, purpose, provider, model, outcome, latency_ms, prompt, paid_by) VALUES
   ('00000000-0000-0000-0000-00000000000b', 'ask', 'openrouter', 'm', 'ok', 900, 'p', 'own_key');
 INSERT INTO user_llm_keys (user_id, ciphertext, last_four, status, failure, failed_at) VALUES
-  ('00000000-0000-0000-0000-00000000000b', 'not-a-real-token', 'c0de', 'failed', 'no_credit', now()),
+  ('00000000-0000-0000-0000-00000000000b', 'not-a-real-token', 'c0de', 'failed', 'rejected', now()),
   ('00000000-0000-0000-0000-00000000000f', 'not-a-real-token', '9f3e', 'failed', 'rejected', now());
 INSERT INTO user_llm_keys (user_id, ciphertext, last_four) VALUES
   ('00000000-0000-0000-0000-00000000000c', 'not-a-real-token', '77aa');
--- Scans (0043, 0064, 0065, 0068): one finished with each outcome, both triggers, and one running.
+-- Scans (0043, 0064, 0065, 0068, 0092): one finished with each outcome, both triggers, and one running.
 INSERT INTO agent_scans (user_id, agent_id, trigger, started_at, finished_at, outcome, steps, cost_micro_usd, model, briefing, transcript, answer, error) VALUES
   ('00000000-0000-0000-0000-00000000000a', '90000000-0000-0000-0000-0000000000a1', 'manual', now() - interval '6 days', now() - interval '6 days', 'trade', 3, 41000, 'm', '{}', '[]', '{"decision": "buy", "symbol": "EQTY", "quantity": "2", "thesis": "t"}', NULL),
   ('00000000-0000-0000-0000-00000000000a', '90000000-0000-0000-0000-0000000000a1', 'schedule', now() - interval '5 days', now() - interval '5 days', 'no_trade', 1, 9000, 'm', '{}', '[]', '{"decision": "none", "thesis": "t"}', NULL),
@@ -210,6 +210,7 @@ INSERT INTO agent_scans (user_id, agent_id, trigger, started_at, finished_at, ou
   ('00000000-0000-0000-0000-00000000000a', '90000000-0000-0000-0000-0000000000a1', 'schedule', now() - interval '3 days', now() - interval '3 days', 'cap_reached', 0, 0, NULL, '{}', '[]', NULL, NULL),
   ('00000000-0000-0000-0000-00000000000a', '90000000-0000-0000-0000-0000000000a1', 'schedule', now() - interval '3 days', now() - interval '3 days', 'own_key_failed', 0, 0, NULL, '{}', '[]', NULL, 'OwnKeyFailedError: x'),
   ('00000000-0000-0000-0000-00000000000a', '90000000-0000-0000-0000-0000000000a1', 'manual', now() - interval '3 days', now() - interval '3 days', 'own_key_required', 0, 0, NULL, '{}', '[]', NULL, 'OwnKeyRequiredError: x'),
+  ('00000000-0000-0000-0000-00000000000a', '90000000-0000-0000-0000-0000000000a1', 'schedule', now() - interval '3 days', now() - interval '3 days', 'no_credit', 0, 0, NULL, '{}', '[]', NULL, 'CreditRefusedError: x'),
   ('00000000-0000-0000-0000-00000000000a', '90000000-0000-0000-0000-0000000000a1', 'schedule', now() - interval '2 days', now() - interval '2 days', 'step_limit', 12, 380000, 'm', '{}', '[]', NULL, NULL),
   ('00000000-0000-0000-0000-00000000000a', '90000000-0000-0000-0000-0000000000a1', 'manual', now() - interval '1 day', now() - interval '1 day', 'failed', 0, 0, NULL, '{}', '[]', NULL, 'LLMRequestError: x'),
   ('00000000-0000-0000-0000-00000000000a', '90000000-0000-0000-0000-0000000000a2', 'manual', now(), NULL, NULL, 0, 0, NULL, '{}', '[]', NULL, NULL);
@@ -306,6 +307,7 @@ INSERT INTO assistant_messages (conversation_id, user_id, role, content, outcome
   ('80000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000a', 'assistant', 'x', 'cap_reached', NULL, '[]', '[]', '[]', NULL, 0),
   ('80000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000a', 'assistant', 'x', 'own_key_failed', NULL, '[]', '[]', '[]', NULL, 0),
   ('80000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000a', 'assistant', 'x', 'own_key_required', NULL, '[]', '[]', '[]', NULL, 0),
+  ('80000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000a', 'assistant', 'x', 'no_credit', NULL, '[]', '[]', '[]', NULL, 0),
   ('80000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000a', 'assistant', 'x', 'no_model', NULL, '[]', '[]', '[]', NULL, 0);
 UPDATE installation_settings SET assistant_daily_budget_micro_usd = 750000;
 -- The universe taxonomy (0056): an equity industry, a sector ETF category and
@@ -485,3 +487,13 @@ INSERT INTO runs (id, kind, run_key, status) VALUES
 INSERT INTO telegram_proposal_messages (user_id, proposal_id, chat_id, message_id, back_to_pending) VALUES
   ('00000000-0000-0000-0000-00000000000a', '50000000-0000-0000-0000-000000000041', 4242, 99, false),
   ('00000000-0000-0000-0000-00000000000a', '50000000-0000-0000-0000-000000000041', 4242, 120, true);
+-- Credit outages (0092): one with each limit; the installation's (no user) and
+-- a user's own key each have one open, and one has ended. A notice for the
+-- start of the last and one for its end.
+INSERT INTO llm_credit_outages (id, user_id, limit_kind, started_at, ended_at) VALUES
+  ('c0000000-0000-0000-0000-000000000001', NULL, 'key', now() - interval '2 hours', NULL),
+  ('c0000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-00000000000c', 'account', now() - interval '1 hour', NULL),
+  ('c0000000-0000-0000-0000-000000000003', NULL, 'workspace', now() - interval '3 days', now() - interval '2 days');
+INSERT INTO notifications (user_id, agent_id, channel, ref_kind, ref_id, route, reason, status, sent_at, dedupe_key) VALUES
+  ('00000000-0000-0000-0000-00000000000a', '90000000-0000-0000-0000-0000000000a1', 'telegram', 'credit_outage', 'c0000000-0000-0000-0000-000000000003', 'push', 'above_floor', 'sent', now() - interval '3 days', 'seed-n-credit-outage'),
+  ('00000000-0000-0000-0000-00000000000a', '90000000-0000-0000-0000-0000000000a1', 'telegram', 'credit_restored', 'c0000000-0000-0000-0000-000000000003', 'push', 'above_floor', 'sent', now() - interval '2 days', 'seed-n-credit-restored');

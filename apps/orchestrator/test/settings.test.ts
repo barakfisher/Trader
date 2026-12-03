@@ -59,6 +59,7 @@ vi.mock('../src/db/queries.js', () => ({
   listTargetWeights: vi.fn(async () => []),
   getOrCreateUserSettings: vi.fn(async () => ({ ...DEFAULT_SETTINGS_ROW })),
   getMonthlySpend: vi.fn(async () => null),
+  listOpenCreditOutages: vi.fn(async () => []),
   setSafetyLimit: vi.fn(async (_userId: string, limit: number | null) => limit),
   // Echoes the input back in row form, which is what the real statement's
   // RETURNING does. The route must be seen to render the stored row.
@@ -381,6 +382,41 @@ describe('user settings', () => {
     const unknown = await app.request('/settings/llm-spend', { headers: { cookie } });
     expect(await unknown.json()).toEqual({ spend: null });
     expect((await app.request('/settings/llm-spend')).status).toBe(401);
+  });
+});
+
+describe('the keys out of credit now (D437)', () => {
+  let app: ReturnType<typeof buildApp>;
+  let cookie: string;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    app = buildApp();
+    cookie = sessionCookie();
+  });
+
+  it('names each key by whose it is and which limit ran out, for the signed-in user alone', async () => {
+    const since = new Date('2026-11-25T21:19:00.000Z');
+    vi.mocked(queries.listOpenCreditOutages).mockResolvedValueOnce([
+      { key_owner: null, limit_kind: 'key', started_at: since },
+      { key_owner: USER.id, limit_kind: 'account', started_at: since },
+    ]);
+    const response = await app.request('/settings/credit-outages', { headers: { cookie } });
+    expect(response.status).toBe(200);
+    // Whose key, never the owner's id: the browser is told "yours" or "the installation's".
+    expect(await response.json()).toEqual({
+      outages: [
+        { key: 'installation', limit: 'key', since: since.toISOString() },
+        { key: 'own_key', limit: 'account', since: since.toISOString() },
+      ],
+    });
+    expect(queries.listOpenCreditOutages).toHaveBeenCalledWith(USER.id);
+  });
+
+  it('is an empty list when nothing is refused, and needs a session', async () => {
+    const response = await app.request('/settings/credit-outages', { headers: { cookie } });
+    expect(await response.json()).toEqual({ outages: [] });
+    expect((await app.request('/settings/credit-outages')).status).toBe(401);
   });
 });
 

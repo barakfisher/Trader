@@ -31,6 +31,7 @@ const NO_REPLY = new Set<string>([
   'no_model',
   'own_key_failed',
   'own_key_required',
+  'no_credit',
 ]);
 
 function isNoReply(outcome: string): outcome is NoReplyOutcome {

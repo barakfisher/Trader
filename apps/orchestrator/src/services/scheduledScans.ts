@@ -49,6 +49,7 @@ import { proposeFromScan } from './tradeProposals.js';
 import { announceModelFallbacks } from './modelFallbacks.js';
 import { reviewAfterScan } from './agentReview.js';
 import { planResearch, researchRunKey, runResearchAttempt } from './scheduledResearch.js';
+import { announceCreditOutages } from './creditOutageNotices.js';
 
 /** D69: one attempt and at most two retries per slot. */
 export const MAX_SLOT_ATTEMPTS = 3;
@@ -276,14 +277,20 @@ export async function runSlotAttempt(job: SlotAttemptJob, deps: AttemptDeps): Pr
       await finish(runId, job, { ...stats, cause, retryable: true, error: scan.error }, deps.notifier, now);
       return;
     }
-    // Everything else is the slot's answer - a refused answer, a spent budget or cap, and a
-    // refused own key too (D69, D207): retrying the slot would not change any of them.
+    // Everything else is the slot's answer - a refused answer, a spent budget or cap, a
+    // refused own key (D69, D207) and a key with no credit left (D437): retrying the slot
+    // would not change any of them. On 2026-11-27 a refusal for credit was `failed`, and
+    // three slots made nine attempts an hour apart to hear the same answer.
     const spent =
       scan.outcome === 'budget_reached' ||
       scan.outcome === 'cap_reached' ||
       scan.outcome === 'own_key_failed' ||
-      scan.outcome === 'own_key_required';
+      scan.outcome === 'own_key_required' ||
+      scan.outcome === 'no_credit';
     await finishRun(runId, spent ? 'degraded' : 'ok', stats);
+    // Said now rather than at the next sweep: this scan is how the outage was met,
+    // or how its end was (the first answered call closes it).
+    await announceCreditOutages(deps.notifier, now);
   } catch (error) {
     const code = (error instanceof AiServiceError
       ? (error.body as { detail?: { code?: string } } | undefined)?.detail?.code

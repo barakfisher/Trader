@@ -57,14 +57,14 @@ def test_a_failed_key_is_not_used_and_a_new_one_replaces_it(migrated: Engine) ->
     usable = _usable(store, user)
     assert usable is not None
 
-    store.mark_failed(user, usable.token, "no_credit")
+    store.mark_failed(user, usable.token, "rejected")
 
     assert store.payer(user) == Payer(refusal="own_key_failed")
     failed = store.saved(user)
     assert failed is not None
     assert (failed.status, failed.failure, failed.failed_at is not None) == (
         "failed",
-        "no_credit",
+        "rejected",
         True,
     )
     replaced = store.save(user, NEWER)
@@ -132,7 +132,7 @@ def test_the_admins_saved_key_pays_and_a_refused_one_refuses_the_admin(migrated:
         assert DatabaseOwnKeyStore(migrated, _vault()).payer(admin) == INSTALLATION
         assert DatabaseOwnKeyStore(migrated, None).payer(admin) == INSTALLATION
 
-        store.mark_failed(admin, payer.key.token, "no_credit")
+        store.mark_failed(admin, payer.key.token, "rejected")
         assert store.payer(admin) == Payer(refusal="own_key_failed")
     finally:
         store.remove(admin)

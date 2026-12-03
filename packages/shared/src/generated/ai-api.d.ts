@@ -716,7 +716,7 @@ export interface components {
              * Outcome
              * @enum {string}
              */
-            outcome: "trade" | "no_trade" | "invalid_answer" | "budget_reached" | "step_limit" | "failed" | "rule_rejected" | "cap_reached" | "own_key_failed" | "own_key_required";
+            outcome: "trade" | "no_trade" | "invalid_answer" | "budget_reached" | "step_limit" | "failed" | "rule_rejected" | "cap_reached" | "own_key_failed" | "own_key_required" | "no_credit";
             /**
              * Scan Id
              * Format: uuid
@@ -833,7 +833,7 @@ export interface components {
              * Outcome
              * @enum {string}
              */
-            outcome: "answer" | "decline" | "clarify" | "failed" | "budget_reached" | "cap_reached" | "no_model" | "own_key_failed" | "own_key_required";
+            outcome: "answer" | "decline" | "clarify" | "failed" | "budget_reached" | "cap_reached" | "no_model" | "own_key_failed" | "own_key_required" | "no_credit";
             /** @description Only when the user explicitly asked for a proposal (D393). */
             proposal_draft?: components["schemas"]["AssistantProposalDraft"] | null;
             /**
@@ -1351,7 +1351,7 @@ export interface components {
             /** Conflicts */
             conflicts?: components["schemas"]["MandateConflict"][];
             /** Reason */
-            reason?: ("no_instructions" | "no_settings" | "budget_spent" | "no_model" | "failed" | "own_key_required" | "own_key_failed" | "safety_limit_reached") | null;
+            reason?: ("no_instructions" | "no_settings" | "budget_spent" | "no_model" | "failed" | "own_key_required" | "own_key_failed" | "safety_limit_reached" | "no_credit") | null;
             /**
              * Status
              * @enum {string}
@@ -1717,9 +1717,9 @@ export interface components {
             failed_at: string | null;
             /**
              * Failure
-             * @description Why OpenRouter refused it: 401 rejected, 402 no_credit. Null while valid.
+             * @description Why OpenRouter refused it: 401 rejected. Null while valid.
              */
-            failure: ("rejected" | "no_credit") | null;
+            failure: "rejected" | null;
             /** Last Four */
             last_four: string;
             /**

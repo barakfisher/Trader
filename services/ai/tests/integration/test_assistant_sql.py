@@ -40,6 +40,7 @@ from app.core.exchange_calendar import load_calendar
 from app.corpus.hashed_embedder import HashedEmbedder
 from app.corpus.vector_store import PgVectorStore
 from app.llm.base import (
+    CreditRefusedError,
     LLMCompletion,
     LLMRequestError,
     LLMUnavailableError,
@@ -49,6 +50,7 @@ from app.llm.base import (
     ToolCall,
     UserMessage,
 )
+from app.llm.credit_refusal import PAYMENT_REQUIRED
 from app.models import DailyClose
 from tests.integration.conftest import REPO_ROOT, run_script
 from tests.integration.test_agent_tools_sql import ScriptedMarket
@@ -972,6 +974,22 @@ async def test_no_working_key_of_ones_own_is_an_outcome_and_the_question_is_kept
     assert turn.text == NO_REPLY_TEXT[refusal]
     assert len(llm.sent) == 1
     assert [m.outcome for m in _stored(loaded, turn.conversation_id)] == [None, refusal]
+
+
+async def test_a_credit_refusal_is_an_outcome_and_is_not_asked_again(
+    loaded: Engine, account: dict[str, Any]
+) -> None:
+    refused = CreditRefusedError(
+        "scripted", "HTTP 402", status_code=PAYMENT_REQUIRED, limit="account"
+    )
+    llm = ScriptedLLM(refused)
+    turn = await _ask(loaded, account, llm, "How is my portfolio?")
+
+    # D436: said as its own outcome, and a second call would be refused the same way.
+    assert turn.outcome == "no_credit"
+    assert turn.text == NO_REPLY_TEXT["no_credit"]
+    assert len(llm.sent) == 1
+    assert [m.outcome for m in _stored(loaded, turn.conversation_id)] == [None, "no_credit"]
 
 
 async def test_no_model_is_an_outcome_and_the_question_is_kept(

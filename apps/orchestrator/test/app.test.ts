@@ -97,6 +97,13 @@ vi.mock('../src/db/queries.js', () => ({
   recordOpsEvent: vi.fn(async () => undefined),
   hasDueOpenApprovals: vi.fn(async () => false),
   listDueOpenApprovals: vi.fn(async () => []),
+  listCreditOutageNoticesDue: vi.fn(async () => []),
+  // An empty sweep: nothing to supersede, expire or announce.
+  listLatestResearchViews: vi.fn(async () => []),
+  listSupersededResearchProposals: vi.fn(async () => []),
+  listSupersededAssistantProposals: vi.fn(async () => []),
+  listProposalsToExpire: vi.fn(async () => []),
+  listHeldTradeProposals: vi.fn(async () => []),
 }));
 
 const { loadConfig, resetConfigForTests } = await import('../src/config.js');
@@ -593,6 +600,21 @@ describe('API', () => {
       expect.objectContaining({ userId: null, agentId: null, runKey: expect.stringMatching(/^news_collect:installation:/) }),
     );
     expect(queries.listActiveUsersAnalysedInstruments).toHaveBeenCalled();
+  });
+
+  it('asks at every proposal sweep which credit notices are owed, so a held one goes out (D437)', async () => {
+    const response = await app.request('/internal/runs', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-internal-key': 'internal-test-key' },
+      body: JSON.stringify({ kind: 'proposal_sweep', trigger: 'scheduler' }),
+    });
+    // The sweep is the only thing that sends a notice quiet hours held, and one
+    // for an outage met by Ask, a manual scan or research.
+    expect(await response.json()).toMatchObject({
+      status: 'ok',
+      result: { creditNotices: { sent: 0, held: 0, failed: 0 } },
+    });
+    expect(queries.listCreditOutageNoticesDue).toHaveBeenCalledTimes(1);
   });
 
   it('answers a minute with no approval for the open due without writing a run (D401)', async () => {

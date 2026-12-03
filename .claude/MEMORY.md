@@ -4,7 +4,57 @@ Written for a session that has never seen the conversation that built this. The 
 the reasoning behind it is not, and that is what this file is for. Maintained per
 [CLAUDE.md](../CLAUDE.md) "Session management & memory".
 
-Updated: 2026-12-02, later - **#408 is deployed, the plan from the weekly reading is down to two repairs, and
+Updated: 2026-12-02 - **Credit alerts, PR 1 of 2: a call refused for lack of credit says so, stops the run at
+once and tells the user at once (#410, D436-D438, VERSION 0.0.20, migration `0092`). Not deployed.**
+- **Numbered twice.** This work was written as D434-D436, then D435-D437, and each time another session's PR
+  merged first with the same number (#408, #409). The numbers here are the third set; a note or a commit
+  message that says otherwise is older.
+- **What the user asked (the same day as the reading below, in another session):** a warning before the
+  OpenRouter credit ends, and when a run did fail for lack of credit, the reason and not only "failed". Two
+  PRs. This one is the second half: the refusal. **PR 2 is the warning ahead** and is not started.
+- **The user's answers, one question at a time:** (1) warn at 5 days of spend left at the last 7 days' pace or
+  under $5, whichever comes first, and again at 1 day or under $1; (2) both credit notices are held by quiet
+  hours and a mute and pushed when they end, not left to the digest; (3) one attempt a run and no pause state:
+  the next scheduled run is the test; (4) the admin has two keys (D363) and the balance check covers both, and
+  every saved personal key for its owner; (5) a personal key refused for credit recovers by itself.
+- **Measured first, on production, read-only (2026-12-02):** the account's balance was $7.82 and the key had
+  $38.42 of its $50 limit left, so the account binds now, about 8 trading days at about $0.89 a day. About
+  $20.60 of the account's usage came from keys other than the installation's. PR 2 has to read both
+  `GET /key` and `GET /credits` and take the lower.
+- **What this PR changed.** AI service: `credit_refusal.py` recognises the refusal (402, and a 403 that names
+  a key limit or a workspace budget), `CreditRefusedError` carries which limit, `CreditOutageProvider` keeps
+  `llm_credit_outages`; scans, Ask, re-checks, the instruction check and research end as `no_credit`. A
+  credit refusal's stored message is the status and the limit, without OpenRouter's body (it names the key's
+  management address and its spend, and reached the agent's page). Orchestrator: no retry of a `no_credit`
+  slot, `creditOutageNotices.ts`, `GET /settings/credit-outages`. Web: the banner, and "no credit" wording on
+  the Decisions tab, a manual scan, Ask, a re-check and the Research page, in both languages.
+- **How this meets the weekly reading's plan (two entries down).** The user left that plan's PRs 2 and 3 to
+  this work (the entry below). This PR is the credit half of its PR 2, under other names: outcome and stop
+  `no_credit`, not `provider_refused` and `AgentScanResponse.failure`. **Still owed from that plan, and nobody
+  else's now:** a 401, and a 403 that is not about credit, on the installation's key are still tried three
+  times and reported as "failed", and their stored error still carries the provider's body onto the agent's
+  page; the digest still counts every `run` notice as a scan that gave up; the scheduled research's `runs` row
+  still says `ok`, and nothing tells the user a research run stopped (for credit the outage notice now does).
+  The user has not been asked where these go: into PR 2 here, or a PR of their own. And the plan's "an
+  operational notice raised in quiet hours waits for the digest" no longer holds for these two notices (D437);
+  it still holds for the others.
+- **Not verified:** nothing on production or compose, and no real refusal from OpenRouter (the tests hold the
+  two recorded bodies). No Telegram message was sent. The banner was looked at against a fixture server, not
+  the stack: desktop and 375 px, English and Hebrew. The Decisions tab's "No credit" chip and the Research
+  page's stop line were not looked at in a browser.
+- **`0092` was walked over a copy of compose's database (2026-12-03, head `0091`, 81 scans, 227
+  notifications), up, down and up.** The copy's one saved key was first marked `no_credit`, because no test
+  runs the reset over such a row (the head seed cannot hold one): the upgrade made it `valid` with no failure.
+  As `traders_app`: an outage row opens, a second open one for the same key is refused, and both notice kinds
+  are written. The downgrade refuses while a scan is `no_credit`, and otherwise deletes the two kinds of
+  notice and leaves every other row. Production's database was not copied. The admin has no saved key there
+  (read 12-02); other users' keys were not counted, and a marked one would take the same reset. `alembic upgrade head` was run against the copy by hand, not `scripts/migrate.py`,
+  which also sets a cluster-wide role's password.
+- **The user's own steps, not done when this was written:** top up the OpenRouter account; create a personal
+  key with a monthly limit and save it in Settings.
+
+
+Earlier the same day - **#408 is deployed, the plan from the weekly reading is down to two repairs, and
 the second is here: target weights nobody set no longer mark a scan `degraded` (#409, D435, VERSION 0.0.19, no
 migration). Not deployed.**
 - **#408 is merged (`ecb82fe`) and deployed, compose first and then production, 2026-12-02 about 09:57 UTC**, on
@@ -4340,6 +4390,8 @@ failure they prevent.
     leave the key alone. Marking matches on the stored ciphertext, so it cannot fail a key saved
     meanwhile. *Rejected:* refusing every call until the key is replaced (scans and Ask stop for a
     reason the cap already bounds); retrying silently on the installation's key (guideline 7).
+    - **Revised by D438 (2026-12-02):** only a 401 marks the key now. A key out of credit is not marked; its
+      calls end as `no_credit` and the next one tries again.
 208. **The encryption key is `LLM_KEY_ENCRYPTION_KEYS`: comma-separated Fernet keys, the first
     encrypts and every one decrypts** (the user, 2026-10-20; the `cryptography` package, approved
     under convention 5; `app/llm/key_vault.py`). Rotation: new key first, restart,
@@ -7856,6 +7908,64 @@ Settings, because a collapsed row's height depends on the sizing rule (the user,
       behaviour back without a failing test.
     - *Rejected:* a third status for "ran, with a rule not configured". `runs.status` is a check constraint
       and the admin's table; a migration and a colour for a fact `skipped` already states.
+436. **A call the provider refuses for lack of credit is one cause, `no_credit`, on either key** (#410, the
+    user, 2026-12-02). OpenRouter says it three ways: HTTP 402 when the account's balance is gone, 403 "Key limit
+    exceeded" when the key reached the limit set on it, 403 "Workspace ... budget ... exceeded" for a workspace's
+    budget. Only 402 was read, and only on a user's own key (D207). The outage of 2026-11-25 was the 403, on the
+    installation's key: 67 calls recorded as `provider_error`, nine scans as `failed`, two research runs `done`
+    with nothing rated. `credit_refusal.credit_limit_refused` reads the status and the body and the adapter
+    raises `CreditRefusedError` with the limit (`account`, `key`, `workspace`), once: paying fixes it, asking
+    again does not. What made the call ends with the cause: a scan and an Ask reply as `no_credit`, a re-check as
+    unanswered (it does not use the proposal's one re-check up, D213), the instruction check as skipped, and a
+    research run stops at the first refusal with stop `no_credit` (it used to try every holding: 22 to 42
+    refused calls a run).
+    - *Rejected:* the status alone. 403 is also how OpenRouter refuses a prompt or a model, and those are not
+      about money.
+    - *Rejected:* the wording alone. A 402 with nothing readable in it is still a refusal to be paid.
+    - **Only the provider's own `error.message` is read** (the security review). A moderation refusal quotes
+      the text it flagged, and a user's words must not be able to turn a refused prompt into "no credit". The
+      error is raised `from None`: the SDK's own error is the body, and a trace records the whole traceback.
+    - **The 403 wording is OpenRouter's and can change.** Then the call is an ordinary provider error again, as
+      before this PR: three attempts and "failed". The tests hold the two bodies as they were recorded.
+    - **The scheduled research's `runs` row still says `ok`.** It records that the run was started; the
+      `research_runs` row is the one that ends `done` with stop `no_credit`, and the page reads that one.
+437. **One attempt a run; an outage is a row a refused call opens and an answered call closes; two notices,
+    held by quiet hours and sent when they end** (#410, the user's answers, 2026-12-02).
+    `llm_credit_outages` (0092) has at most one open row a key; `user_id` NULL is the installation's key.
+    `CreditOutageProvider` writes it from inside the provider chain, so every caller is covered and none knows.
+    The orchestrator takes `no_credit` as the slot's answer (no second and third attempt; the run is
+    `degraded`), and `announceCreditOutages` runs after a scheduled scan and in the 15-minute proposal sweep:
+    one "credit ran out" message naming the key, the limit and the remedy, and one "credit is back". Claim,
+    send, settle on `notifications` (`credit_outage`, `credit_restored`). The owner of the key is told; for the
+    installation's key, every active admin. `GET /settings/credit-outages` feeds a banner on every screen.
+    - *Rejected by the user:* pausing runs after a refusal until a balance reading says there is credit. A
+      wrong or stale reading would stop everything with nobody refusing anything; a refused call costs nothing,
+      so the next scheduled run is the test.
+    - *Rejected by the user:* the daily digest for a notice raised in quiet hours. On 11-26 the digest came 25
+      hours into the outage. While a notice is held nothing is written and the next sweep asks again, as a held
+      trade proposal does (D420). The severity floor does not apply to it.
+    - *Rejected:* D207's way for both keys, a `no_credit` mark on the key. The installation's key has no row to
+      mark, and a mark has to be cleared by somebody.
+    - **"Back" goes only to someone whose "ran out" was sent**, and only within `RESTORED_NOTICE_DAYS` (7) of
+      the end. An outage that ended before its first notice could be sent is never announced.
+    - **An account with no balance refuses both of the admin's keys**, so the admin can get the pair of
+      messages twice, once a key.
+    - **Left open (the security review):** a key that is refused, answered and refused again opens a new
+      outage each time, and each is a pair of messages. Not seen: both limits refuse every call once reached.
+      If it happens, do not owe a "ran out" to someone told about the same key in the last few hours.
+    - **Not pinned by a test (QA):** that the severity floor is ignored. The floor's top rank is the notice's
+      own severity, so no setting tells the two apart today.
+    - **Debt:** narration's fallback still records `provider_error`, so `narrationWatch` can send its
+      "templates" notice beside this one. Embeddings are outside this chain. The instruction check says only
+      "couldn't check right now".
+438. **A user's own key is not marked failed for lack of credit; its next call tries again** (#410, the
+    user, 2026-12-02; revises D207 and D211). 0092 makes every key marked `no_credit` valid again and narrows
+    `user_llm_keys.failure` to `rejected`. A 401 still marks the key, and that one has to be replaced.
+    - *Why:* a mark stopped the key until the user saved it again, so a top-up was not enough and nothing said
+      so where the user was looking. Now the outage row (D437) says it, and it closes by itself.
+    - *Rejected:* keeping the mark and clearing it from a balance reading. Two things would then decide whether
+      a key may be called, and they can disagree.
+    - *The cost:* a key with no credit is called once a run until it is topped up. A refused call is free.
 
 ## Bugs that cost real time, and the lesson from each
 
@@ -8713,6 +8823,9 @@ merged change looked absent. **Verify by content from the root, or with `-- ':/a
 
 | Item | Where | Impact |
 |---|---|---|
+| **A refusal that is not about credit is still "failed" three times** | `openai_compatible.py`, `scheduledScans.ts` (D436) | A 401 or a 403 for a prompt or a model on the installation's key is retried over three slots and stores OpenRouter's body in the scan's error, which the agent's page shows. The credit case is fixed; this is the rest of the weekly reading's PR 2. |
+| **Explanations falling back for lack of credit say `provider_error`** | `narrationWatch.ts`, the narration path (D437) | During a credit outage the "templates" notice can arrive beside the credit one, and it goes to the digest when raised in quiet hours. Embeddings on the installation's key are outside the provider chain and open no outage. |
+| **Recognising a credit 403 depends on OpenRouter's wording** | `credit_refusal.py` (D436) | "Key limit exceeded" and "budget ... exceeded". If the wording changes the refusal is an ordinary provider error again: three attempts, "failed", no notice. Nothing reports the change; a week's reading of `llm_calls` would show 403s with outcome `provider_error`. |
 | **Tab can reach the page behind an open Drawer** | `Drawer.tsx` (D382) | It says `aria-modal` but has no focus trap, so a keyboard user can Tab onto a covered link, now including the bottom bar, and leave a half-filled form. Older than the bar; only a hardware keyboard reaches it. |
 | **A half-made edit says nothing while its card is closed** | Model, schedule, key and safety-limit cards (D389) | They keep their own Save inside the card. The edit stays mounted, but a phone user who closes the card sees no sign of it, and leaving the page loses it. Settings' shared draft and an agent's form do say so. |
 | **The research agent's card stays open after a stopped run** | `AssignmentCard`, `attention` (D389) | It reopens until the next run. For someone over the holdings limit every full run stops that way, so the card is open on every visit and the page starts about 300 px lower. |
@@ -9203,6 +9316,27 @@ after `APP_DB_PASSWORD=traders_app scripts/migrate.py` against `traders_ci` - as
 grant tests fail for the wrong reason.
 
 ## Where to go next
+
+### Next session: credit alerts, PR 2 - the warning ahead (written 2026-12-02)
+
+**State:** PR 1 (#410, D436-D438, `0092`) is on `main` once merged and is not deployed. No grant is open:
+every commit, merge and deploy is asked for, compose first. `0092` was walked over a copy of compose's
+database (the top of this file); read `alembic heads` on a fresh `main` right before the merge.
+
+**Next, on the user's word:** PR 2, decisions from D439. An hourly scheduled read, free, of each key's limit
+(`GET /key`) and its account's balance (`GET /credits`), for the installation's key and every valid saved
+personal key; the lower of the two is what is left. Two levels (the user's answer 1 at the top of this file),
+one notice a level, a top-up resets them. The notice names the key, what is left, which limit binds, the days
+left and the remedy. The admin hears about the installation's key and their own; another user only about
+theirs; one account behind both of the admin's keys is one notice. A banner, and the Admin page shows the
+key's limit beside the account's balance. Edge states agreed: OpenRouter unreadable is no alert and no "all
+fine" (the run is `degraded` and Admin says the read failed); a key with no limit reads the account only; no
+spend in 7 days uses the amount thresholds only; a non-admin sees nothing about the installation's key;
+another provider is skipped. Not built, by agreement: topping up, pausing runs on a reading, a workspace's
+budget (it cannot be read ahead).
+
+**Ask the user first** where the rest of the weekly reading's refused-key work goes (the top of this file
+lists it): into PR 2 here, or a PR of its own. It was left to this work and is nobody else's.
 
 ### Next session: after the weekly reading (written 2026-12-02)
 

@@ -49,6 +49,7 @@ import { fillDueOpenApprovals } from '../../services/openApproval.js';
 import { sweepSupersededAssistantProposals } from '../../services/assistantProposals.js';
 import { sweepResearchProposals } from '../../services/researchProposals.js';
 import { announceHeldTradeProposals } from '../../services/tradeProposals.js';
+import { announceCreditOutages } from '../../services/creditOutageNotices.js';
 import { planScheduledScans } from '../../services/scheduledScans.js';
 import { logger } from '../../logger.js';
 import { localDate, takeSnapshot } from '../../services/snapshot.js';
@@ -310,7 +311,10 @@ async function runForInstallation(context: Context, request: RunRequest): Promis
       // After the expiries, so a proposal whose time ran out overnight is not
       // announced: a trade held by quiet hours or a mute that has ended (D420).
       const heldAnnounced = await announceHeldTradeProposals(context.get('notifier'));
-      return done(runId, 'ok', { expired, research, assistantSuperseded, heldAnnounced });
+      // A key OpenRouter is refusing for credit, or answers again (D437): said
+      // here too, because a notice held by quiet hours waits for a sweep.
+      const creditNotices = await announceCreditOutages(context.get('notifier'));
+      return done(runId, 'ok', { expired, research, assistantSuperseded, heldAnnounced, creditNotices });
     }
 
     if (kind === 'auth_sweep') {

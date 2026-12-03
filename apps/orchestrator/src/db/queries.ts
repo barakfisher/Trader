@@ -55,3 +55,4 @@ export * from './queries/sessions.js';
 export * from './queries/authTokens.js';
 export * from './queries/identities.js';
 export * from './queries/legalAcceptances.js';
+export * from './queries/creditOutages.js';

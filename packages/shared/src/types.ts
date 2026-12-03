@@ -169,6 +169,8 @@ export interface InstructionsCheckResult {
     | 'no_model'
     | 'failed'
     | PayerRefusal
+    /** OpenRouter refused the check's call because no credit was left (D436). */
+    | 'no_credit'
     | null;
   conflicts: InstructionsConflict[];
 }
@@ -293,7 +295,9 @@ export type AgentScanOutcome =
   /** OpenRouter refused the user's own API key mid-scan (D207). */
   | 'own_key_failed'
   /** The user has no working key of their own, and nothing falls back (D245). */
-  | 'own_key_required';
+  | 'own_key_required'
+  /** OpenRouter refused a call because no credit was left, on whoever's key (D436). */
+  | 'no_credit';
 
 /** One scan, as a row of the *Decisions* tab (D50). */
 /** What started a scan: a person, the schedule, or a re-check of an expired proposal (D212). */
@@ -1970,8 +1974,38 @@ export interface SafetyLimitInput {
 export type PayerRefusal = 'own_key_required' | 'own_key_failed' | 'safety_limit_reached';
 export const PAYER_REFUSALS = ['own_key_required', 'own_key_failed', 'safety_limit_reached'] as const;
 
-/** Why OpenRouter refused a saved key: 401 `rejected`, 402 `no_credit` (D207). */
-export type OwnLlmKeyFailure = 'rejected' | 'no_credit';
+/**
+ * Why OpenRouter refused a saved key: 401 `rejected` (D207). A key that is out
+ * of credit is not refused as a key: its calls end as `no_credit` and the next
+ * one tries again (D438).
+ */
+export type OwnLlmKeyFailure = 'rejected';
+
+/**
+ * Whose key OpenRouter is refusing for lack of credit (D437): the
+ * installation's, which only the admin is told about, or the reader's own.
+ */
+export type CreditOutageKey = 'installation' | 'own_key';
+
+/** Which limit OpenRouter named: the account's balance, the key's limit, or the workspace's budget. */
+export const CREDIT_LIMIT_KINDS = ['account', 'key', 'workspace'] as const;
+export type CreditLimitKind = (typeof CREDIT_LIMIT_KINDS)[number];
+
+/** One key that is out of credit right now, as `GET /settings/credit-outages` reports it. */
+export interface CreditOutage {
+  key: CreditOutageKey;
+  limit: CreditLimitKind;
+  /** When the first call was refused, ISO 8601 UTC. */
+  since: string;
+}
+
+/**
+ * `GET /settings/credit-outages`: every key the signed-in user's work runs on
+ * that OpenRouter is refusing for credit now. Empty when none is.
+ */
+export interface CreditOutagesResponse {
+  outages: CreditOutage[];
+}
 
 /**
  * A user's own OpenRouter key as the browser may know it (D206): its last four
@@ -2305,6 +2339,7 @@ export const RECHECK_UNANSWERED = [
   'cap_reached',
   'own_key_failed',
   'own_key_required',
+  'no_credit',
 ] as const;
 export type RecheckUnanswered = (typeof RECHECK_UNANSWERED)[number];
 
@@ -2524,7 +2559,8 @@ export type AssistantOutcome =
   | 'cap_reached'
   | 'no_model'
   | 'own_key_failed'
-  | 'own_key_required';
+  | 'own_key_required'
+  | 'no_credit';
 export type AssistantDeclineReason = 'off_domain' | 'advice' | 'action' | 'prompt';
 
 /** Where a fact in a reply came from, built by the server from the tools that ran. */

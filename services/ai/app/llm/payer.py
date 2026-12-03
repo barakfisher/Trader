@@ -9,11 +9,13 @@ under its daily ceiling (`LLM_DAILY_BUDGET_USD`), as before. A saved key
 OpenRouter refused, or a spent safety limit, refuses the admin like anyone:
 falling back would charge the installation for calls meant to be tracked apart.
 **Every other user runs on their own OpenRouter key only** (D206's key, D245's
-rule): with no key saved, or one OpenRouter has refused (`rejected`,
-`no_credit`, D207), the call is not made and nothing falls back to the
-installation's key. Calls for no user - the installation's own work (D238) - and
-calls to a provider that does not charge per token (a local Ollama, or none at
-all) are not the installation's money and are not gated.
+rule): with no key saved, or one OpenRouter has refused as not its own
+(`rejected`, D207), the call is not made and nothing falls back to the
+installation's key. A key that is out of credit is not refused here: its call is
+made and fails as `no_credit`, and the next one tries again (D438). Calls for
+no user - the installation's own work (D238) - and calls to a provider that does
+not charge per token (a local Ollama, or none at all) are not the installation's
+money and are not gated.
 
 **A user's optional monthly safety limit** (D250) bounds what this app spends
 on their key: `user_settings.llm_safety_limit_micro_usd`, counted in the

@@ -73,6 +73,7 @@ from app.core.logging import get_logger
 from app.llm.base import (
     AssistantMessage,
     Caller,
+    CreditRefusedError,
     LLMCompletion,
     LLMRequestError,
     LLMTimeoutError,
@@ -84,6 +85,7 @@ from app.llm.base import (
     UserMessage,
     Verdict,
 )
+from app.llm.credit_refusal import credit_limit_refused
 from app.llm.pricing import (
     DEFAULT_UNKNOWN_MODEL_PRICE_USD_PER_MTOK,
     ModelPrice,
@@ -434,9 +436,37 @@ class OpenAICompatibleProvider:
                         will_retry=retryable and attempt == 1,
                     )
                     if not retryable or attempt == 2:
+                        whole = _body(exc.response)
+                        body = whole[:SHORT_BODY_CHARS]
+                        # The whole body, so its JSON parses and only the
+                        # provider's own message is read (credit_refusal.py).
+                        limit = credit_limit_refused(status, whole)
+                        if limit is not None:
+                            # Out of credit, by whichever limit (D436): its own
+                            # error, so the caller can say why and not retry.
+                            # The message is what a scan stores and the agent's
+                            # page shows, so it carries the status and the limit
+                            # and not the provider's body, which names the key's
+                            # management address and what it has spent. The body
+                            # stays here, in the service's log - and `from None`
+                            # keeps the SDK's error, whose text is that body,
+                            # out of the traceback a trace would record.
+                            log.warning(
+                                "llm.credit_refused",
+                                provider=self.name,
+                                status=status,
+                                limit=limit,
+                                body=body,
+                            )
+                            raise CreditRefusedError(
+                                self.name,
+                                f"HTTP {status}: no credit left ({limit} limit)",
+                                status_code=status,
+                                limit=limit,
+                            ) from None
                         raise LLMRequestError(
                             self.name,
-                            f"HTTP {status}: {_short_body(exc.response)}",
+                            f"HTTP {status}: {body}",
                             status_code=status,
                         ) from exc
                     await asyncio.sleep(self._retry_delay(exc.response))
@@ -555,13 +585,18 @@ def _tool_calls(message: Any) -> tuple[ToolCall, ...]:
     return tuple(calls)
 
 
-def _short_body(response: httpx.Response) -> str:
-    """First part of an error body, for the log line.
+#: How much of an error body a log line or an error message carries.
+SHORT_BODY_CHARS = 300
 
-    Truncated because provider error bodies can be long, and never includes
-    request headers - which is where the credential is.
-    """
+
+def _body(response: httpx.Response) -> str:
+    """An error body as text. Never the request headers, where the credential is."""
     try:
-        return response.text[:300]
+        return response.text
     except Exception:  # noqa: BLE001 - a diagnostic string must not raise
         return "<unreadable body>"
+
+
+def _short_body(response: httpx.Response) -> str:
+    """First part of an error body, for the log line: provider error bodies can be long."""
+    return _body(response)[:SHORT_BODY_CHARS]

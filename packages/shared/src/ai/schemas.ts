@@ -253,6 +253,7 @@ export const agentScanResponseSchema = z.object({
     'cap_reached',
     'own_key_failed',
     'own_key_required',
+    'no_credit',
   ]),
   steps: z.number().int(),
   cost_micro_usd: z.number().int(),
@@ -315,6 +316,7 @@ export const mandateCheckResponseSchema = z.object({
       'own_key_required',
       'own_key_failed',
       'safety_limit_reached',
+      'no_credit',
     ])
     .nullable()
     .optional(),
@@ -352,6 +354,7 @@ export const assistantReplySchema = z.object({
     'no_model',
     'own_key_failed',
     'own_key_required',
+    'no_credit',
   ]),
   reason: z.enum(['off_domain', 'advice', 'action', 'prompt']).nullable(),
   text: z.string(),
@@ -543,7 +546,7 @@ export const ownLlmKeyStateSchema = z.object({
       status: z.enum(['valid', 'failed']),
       saved_at: z.string(),
       failed_at: z.string().nullable(),
-      failure: z.enum(['rejected', 'no_credit']).nullable(),
+      failure: z.enum(['rejected']).nullable(),
     })
     .nullable(),
 });

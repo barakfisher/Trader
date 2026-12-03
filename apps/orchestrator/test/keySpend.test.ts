@@ -122,10 +122,10 @@ describe('a key that does not work', () => {
     expect(keySpendOf({ available: true, key: null, usage: null }, null, THURSDAY_NOON).key).toBe('none');
     expect(keySpendOf({ available: false, key: null, usage: null }, null, THURSDAY_NOON).key).toBe('unavailable');
     const failed = keySpendOf(
-      { available: true, key: { ...KEY, status: 'failed', failure: 'no_credit', failed_at: '2026-10-22T10:00:00Z' }, usage: null },
+      { available: true, key: { ...KEY, status: 'failed', failure: 'rejected', failed_at: '2026-10-22T10:00:00Z' }, usage: null },
       null,
       THURSDAY_NOON,
     );
-    expect([failed.key, failed.failure, failed.reading]).toEqual(['failed', 'no_credit', null]);
+    expect([failed.key, failed.failure, failed.reading]).toEqual(['failed', 'rejected', null]);
   });
 });

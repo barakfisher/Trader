@@ -1,6 +1,6 @@
 """The scan's outcomes and triggers are one list each, in code and in the CHECKs.
 
-Triggers were last rewritten by 0066 (`refresh`), outcomes by 0068 (`own_key_required`).
+Triggers were last rewritten by 0066 (`refresh`), outcomes by 0092 (`no_credit`).
 A re-check has its own route (D212), so a scan request names every trigger but `refresh`."""
 
 from __future__ import annotations
@@ -15,7 +15,7 @@ from app.models import AgentScanRequest, AgentScanResponse
 
 VERSIONS = Path(__file__).parents[1] / "alembic" / "versions"
 MIGRATION = VERSIONS / "0066_proposal_refresh.py"
-OUTCOMES_MIGRATION = VERSIONS / "0068_own_key_only.py"
+OUTCOMES_MIGRATION = VERSIONS / "0092_credit_outages.py"
 
 
 def _migration(path: Path = MIGRATION) -> ModuleType:
@@ -52,3 +52,17 @@ def test_a_replys_outcomes_are_one_list_in_code_the_check_and_the_wire() -> None
     stored = set(_migration(OUTCOMES_MIGRATION).REPLY_OUTCOMES)
     assert stored == set(typing.get_args(ReplyOutcome))
     assert stored == set(typing.get_args(AssistantReply.model_fields["outcome"].annotation))
+
+
+def test_a_credit_refusal_names_the_same_limits_in_code_and_in_the_check() -> None:
+    from app.llm.base import CreditLimit
+
+    assert set(_migration(OUTCOMES_MIGRATION).CREDIT_LIMITS) == set(typing.get_args(CreditLimit))
+
+
+def test_a_saved_key_is_marked_failed_for_the_same_reasons_in_code_and_in_the_check() -> None:
+    from app.llm.own_key import KEY_FAILURES, KeyFailure
+
+    stored = set(_migration(OUTCOMES_MIGRATION).KEY_FAILURES)
+    assert stored == set(typing.get_args(KeyFailure))
+    assert stored == set(KEY_FAILURES.values())

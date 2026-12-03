@@ -20,6 +20,7 @@ import {
   type RouterHistory,
 } from '@tanstack/react-router';
 
+import { CreditOutageBanner } from './components/CreditOutageBanner.tsx';
 import { DeletionCancelledBanner } from './components/DeletionCancelledBanner.tsx';
 import { SpendReminder } from './components/SpendIndicator.tsx';
 import { AppBar } from './components/AppBar.tsx';
@@ -47,6 +48,8 @@ const rootRoute = createRootRoute({
       <AppBar />
       {/* D246: from five days before the key runs out, once a day until dismissed. */}
       <SpendReminder />
+      {/* D437: OpenRouter is refusing a key for lack of credit, so nothing runs. */}
+      <CreditOutageBanner />
       {/* D264: this sign-in cancelled the account's deletion. */}
       <DeletionCancelledBanner />
       <Outlet />
