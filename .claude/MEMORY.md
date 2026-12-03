@@ -5,8 +5,8 @@ the reasoning behind it is not, and that is what this file is for. Maintained pe
 [CLAUDE.md](../CLAUDE.md) "Session management & memory".
 
 Updated: 2026-12-03 - **Credit alerts, PR 2 of 2: the warning ahead. Every key's credit is read hourly and a
-low one is said before any call is refused (#412, D439-D442, VERSION 0.0.21, migration `0093`). Not merged or
-deployed when this was written.**
+low one is said before any call is refused (#412, D439-D442, VERSION 0.0.21, migration `0093`). Merged as
+`cdcb1f5` and deployed to compose, then production, on 2026-12-03.**
 - **The user's answers this session:** the three leftovers of the weekly reading (a 401 or a non-credit 403
   on the installation's key retried and stored with the provider's body; the digest counting every `run`
   notice as a scan that gave up; research's `runs` row saying `ok`) go to **a PR of their own, right after
@@ -42,10 +42,18 @@ deployed when this was written.**
   (2) A personal key OpenRouter now refuses (401) stays `valid` until a call marks it, and keeps every hourly
   run `degraded` meanwhile; the Admin card does not say whose key. (3) `account_ref` is a plain SHA-256, not
   an HMAC: whoever reads the database and holds a candidate OpenRouter id can confirm it.
-- **Not verified:** no real OpenRouter read from this code, no Telegram message sent, nothing on compose or
-  production. After a deploy: `SELECT outcome, remaining_micro_usd, binding, pace_basis, days_left FROM
-  llm_credit_readings ORDER BY read_at DESC LIMIT 3` should show an `ok` row bound by the account within the
-  hour, and a level-1 warning once the account is under $5.
+- **Deployed 2026-12-03 (about 15:34 UTC), compose first:** `0093` was walked up, down and up over copies of
+  compose's and production's databases before either was touched, and both were backed up. Production's first
+  scheduled `credit_watch` (15:35 UTC) was `ok`: the account binds with $7.03 left under a $50 key limit, a
+  pace of $0.37 a day from `llm_calls` (readings span less than a day yet), 19 days, no warning, no notice.
+  Compose's scheduler is off, so its read was made by calling the AI service's `/llm/credit-watch` directly
+  (no orchestrator, so no Telegram): the installation's key read `ok`; a regular user's saved key answered 401
+  while still `valid` - the open item (2) above, seen live. Its hourly run would be `degraded` until that key is
+  replaced.
+- **Not verified:** no Telegram warning has been sent (one comes only once the account is under $5 or 5 days),
+  and the banner and the Admin card were seen only against a fixture, never signed in. Check: `SELECT level,
+  opened_at, closed_at FROM llm_credit_warnings` once the balance falls, then the Telegram chat and the Admin
+  page.
 
 Earlier: 2026-12-03 - **#409 and #410 are deployed, compose and production: `0c77bb9`, VERSION 0.0.20, head
 `0092`. Documentation only (#411); no code, no decision.**
@@ -9436,8 +9444,8 @@ grant tests fail for the wrong reason.
 
 ### Next session: the refused-key leftovers (written 2026-12-03)
 
-**State:** credit alerts PR 2 (D439-D442, `0093`) is the top of this file; whether it is merged and deployed
-is the server's to say, not this line's. No grant is open: every commit, merge and deploy is asked for,
+**State:** credit alerts PR 2 (#412, D439-D442, `0093`) is the top of this file, merged and deployed to
+compose and production on 2026-12-03. No grant is open: every commit, merge and deploy is asked for,
 compose first.
 
 **Next, on the user's word, one PR of its own (the user, 2026-12-03):** the three leftovers of the weekly
