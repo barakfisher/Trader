@@ -185,6 +185,34 @@ class DatabaseOwnKeyStore:
                 {"user": user_id, "token": token, "failure": failure},
             )
 
+    def valid_keys(self) -> list[tuple[str, str, datetime]]:
+        """Every active user's saved key that is valid and decrypts, as (user id, key, saved at).
+
+        For the hourly credit reading (D439). A key that no longer decrypts is
+        logged and left out, as `payer` leaves it out of calls.
+        """
+        if self._vault is None:
+            return []
+        with self._engine.connect() as connection:
+            rows = connection.execute(
+                text(
+                    """
+                    SELECT k.user_id, k.ciphertext, k.saved_at
+                      FROM user_llm_keys k
+                      JOIN users u ON u.id = k.user_id AND u.status = 'active'
+                     WHERE k.status = 'valid'
+                     ORDER BY k.user_id
+                    """
+                )
+            ).all()
+        keys: list[tuple[str, str, datetime]] = []
+        for row in rows:
+            try:
+                keys.append((str(row.user_id), self._vault.decrypt(row.ciphertext), row.saved_at))
+            except KeyVaultError:
+                log.error("llm.own_key_undecryptable", user_id=str(row.user_id))
+        return keys
+
     def saved(self, user_id: str) -> SavedKey | None:
         with self._engine.connect() as connection:
             row = connection.execute(

@@ -98,6 +98,7 @@ vi.mock('../src/db/queries.js', () => ({
   hasDueOpenApprovals: vi.fn(async () => false),
   listDueOpenApprovals: vi.fn(async () => []),
   listCreditOutageNoticesDue: vi.fn(async () => []),
+  listCreditWarningNoticesDue: vi.fn(async () => []),
   // An empty sweep: nothing to supersede, expire or announce.
   listLatestResearchViews: vi.fn(async () => []),
   listSupersededResearchProposals: vi.fn(async () => []),
@@ -615,6 +616,41 @@ describe('API', () => {
       result: { creditNotices: { sent: 0, held: 0, failed: 0 } },
     });
     expect(queries.listCreditOutageNoticesDue).toHaveBeenCalledTimes(1);
+    // A warning that credit is running low, held by quiet hours, goes out the same way (D440).
+    expect(queries.listCreditWarningNoticesDue).toHaveBeenCalledTimes(1);
+  });
+
+  it("reads every key's credit hourly as the installation's run, then says any warning owed (D439)", async () => {
+    const response = await app.request('/internal/runs', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-internal-key': 'internal-test-key' },
+      body: JSON.stringify({ kind: 'credit_watch', trigger: 'scheduler' }),
+    });
+    expect(response.status).toBe(200);
+    expect(queries.claimRun).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: null,
+        kind: 'credit_watch',
+        // An hourly bucket: one reading an hour is one point of the pace.
+        runKey: expect.stringMatching(/^credit_watch:installation:\d{4}-\d{2}-\d{2}:\d{2}$/),
+      }),
+    );
+    expect(queries.finishRun).toHaveBeenCalledWith(
+      expect.any(String),
+      'ok',
+      expect.objectContaining({ read: 2, opened: 1, notices: { sent: 0, held: 0, failed: 0 } }),
+    );
+    expect(queries.listCreditWarningNoticesDue).toHaveBeenCalledTimes(1);
+    expect(queries.getUser).not.toHaveBeenCalled();
+  });
+
+  it('refuses a credit reading that names a user: it is the installation\'s work', async () => {
+    const response = await app.request('/internal/runs', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-internal-key': 'internal-test-key' },
+      body: JSON.stringify({ kind: 'credit_watch', userId: USER.id }),
+    });
+    expect(response.status).toBe(400);
   });
 
   it('answers a minute with no approval for the open due without writing a run (D401)', async () => {

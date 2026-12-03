@@ -427,11 +427,38 @@ export const userLlmModelsResponseSchema = z.object({
   agents: z.array(z.object({ agent_id: z.string(), name: z.string(), ...llmModelResolutionShape })),
 });
 
+/** The installation's key's last hourly credit reading (D439, D442); money in micro-USD. */
+export const llmCreditWatchSchema = z.object({
+  read_at: z.string(),
+  outcome: z.enum(['ok', 'unreadable']),
+  key_limit_micro_usd: z.number().int().nullable(),
+  key_remaining_micro_usd: z.number().int().nullable(),
+  account_remaining_micro_usd: z.number().int().nullable(),
+  remaining_micro_usd: z.number().int().nullable(),
+  binding: z.enum(['account', 'key']).nullable(),
+  pace_micro_usd_per_day: z.number().int().nullable(),
+  pace_basis: z.enum(['readings', 'calls']).nullable(),
+  days_left: z.string().nullable(),
+});
+
 export const llmCreditsResponseSchema = z.object({
   provider: z.string(),
   credits: z
     .object({ purchased_usd: z.string(), used_usd: z.string(), remaining_usd: z.string() })
     .nullable(),
+  watch: llmCreditWatchSchema.nullable().optional(),
+});
+
+/** One hourly `credit_watch` run (D439-D441). */
+export const creditWatchResponseSchema = z.object({
+  status: z.enum(['done', 'unavailable']),
+  reason: z.string().nullable().optional(),
+  keys: z.number().int(),
+  read: z.number().int(),
+  unreadable: z.number().int(),
+  opened: z.number().int(),
+  closed: z.number().int(),
+  deleted: z.number().int(),
 });
 
 export const backfillResponseSchema = z.object({
@@ -517,6 +544,9 @@ export type _AssertUserLlmModels = Expect<
 >;
 export type _AssertLlmCredits = Expect<
   Equal<z.infer<typeof llmCreditsResponseSchema>, Schemas['LlmCreditsResponse']>
+>;
+export type _AssertCreditWatch = Expect<
+  Equal<z.infer<typeof creditWatchResponseSchema>, Schemas['CreditWatchResponse']>
 >;
 export type _AssertBackfill = Expect<
   Equal<z.infer<typeof backfillResponseSchema>, Schemas['BackfillResponse']>

@@ -1557,6 +1557,28 @@ export interface AdminLlmCreditsResponse {
   provider: string;
   /** The provider account in USD, decimal strings; null when it reports none or could not be read. */
   credits: { purchasedUsd: string; usedUsd: string; remainingUsd: string } | null;
+  /** The installation's key's last hourly reading (D442); null before the first. */
+  watch: CreditWatchReading | null;
+}
+
+/** One hourly credit reading of a key (D439), as the Admin page shows it. Money in micro-USD. */
+export interface CreditWatchReading {
+  /** ISO 8601 UTC. */
+  readAt: string;
+  /** `unreadable`: OpenRouter could not be read then, and every figure is null. */
+  outcome: 'ok' | 'unreadable';
+  /** Null when the key has no limit of its own. */
+  keyLimitMicroUsd: number | null;
+  keyRemainingMicroUsd: number | null;
+  accountRemainingMicroUsd: number | null;
+  /** The lower of the key's and the account's. */
+  remainingMicroUsd: number | null;
+  binding: CreditWarningBinding | null;
+  paceMicroUsdPerDay: number | null;
+  /** `readings`: usage the hourly readings saw grow; `calls`: this app's own calls, before a day of readings. */
+  paceBasis: 'readings' | 'calls' | null;
+  /** A decimal string; null when nothing was spent or the read failed. */
+  daysLeft: string | null;
 }
 
 // --- The Admin page's Keys tab (D251, D288) ----------------------------------
@@ -2005,6 +2027,39 @@ export interface CreditOutage {
  */
 export interface CreditOutagesResponse {
   outages: CreditOutage[];
+}
+
+/** Which of a key's two limits leaves less: the account's balance or the key's own limit (D439). */
+export type CreditWarningBinding = 'account' | 'key';
+
+/** The warning levels (D440): 1 at under $5 or 5 days left, 2 at under $1 or 1 day. */
+export type CreditWarningLevel = 1 | 2;
+
+/**
+ * Whose key a warning is about. `both`: the admin's own key and the
+ * installation's spend from one OpenRouter account, and its balance binds (D441).
+ */
+export type CreditWarningKey = CreditOutageKey | 'both';
+
+/** One key whose credit is running low, as `GET /settings/credit-warnings` reports it. */
+export interface CreditWarning {
+  key: CreditWarningKey;
+  level: CreditWarningLevel;
+  binding: CreditWarningBinding;
+  /** What the latest reading left, in micro-USD. */
+  remainingMicroUsd: number;
+  /** A decimal string at the latest reading's pace; null when nothing is being spent. */
+  daysLeft: string | null;
+  /** When the latest reading was taken, ISO 8601 UTC. */
+  readAt: string;
+}
+
+/**
+ * `GET /settings/credit-warnings`: every key the signed-in user's work runs on
+ * whose credit is low (D440), the highest open level each. Empty when none is.
+ */
+export interface CreditWarningsResponse {
+  warnings: CreditWarning[];
 }
 
 /**

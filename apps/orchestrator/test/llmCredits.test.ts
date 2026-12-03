@@ -92,12 +92,43 @@ describe('the balance', () => {
     expect(await response.json()).toEqual({
       provider: 'openrouter',
       credits: { purchasedUsd: '10', usedUsd: '0.25', remainingUsd: '9.75' },
+      watch: null,
+    });
+  });
+
+  it("says the installation's key's last hourly reading beside the balance (D442)", async () => {
+    answer = {
+      ...answer,
+      watch: {
+        read_at: '2026-12-03T13:43:00Z',
+        outcome: 'ok',
+        key_limit_micro_usd: 50_000_000,
+        key_remaining_micro_usd: 37_795_159,
+        account_remaining_micro_usd: 7_195_248,
+        remaining_micro_usd: 7_195_248,
+        binding: 'account',
+        pace_micro_usd_per_day: 334_000,
+        pace_basis: 'readings',
+        days_left: '21.54',
+      },
+    };
+    expect((await (await get('/admin/llm/credits')).json()).watch).toEqual({
+      readAt: '2026-12-03T13:43:00Z',
+      outcome: 'ok',
+      keyLimitMicroUsd: 50_000_000,
+      keyRemainingMicroUsd: 37_795_159,
+      accountRemainingMicroUsd: 7_195_248,
+      remainingMicroUsd: 7_195_248,
+      binding: 'account',
+      paceMicroUsdPerDay: 334_000,
+      paceBasis: 'readings',
+      daysLeft: '21.54',
     });
   });
 
   it('says nothing rather than a zero when the provider reports no balance', async () => {
     answer = { provider: 'ollama', credits: null };
-    expect(await (await get('/admin/llm/credits')).json()).toEqual({ provider: 'ollama', credits: null });
+    expect(await (await get('/admin/llm/credits')).json()).toEqual({ provider: 'ollama', credits: null, watch: null });
   });
 
   it('no longer lists or writes an installation-wide model choice', async () => {

@@ -4,8 +4,51 @@ Written for a session that has never seen the conversation that built this. The 
 the reasoning behind it is not, and that is what this file is for. Maintained per
 [CLAUDE.md](../CLAUDE.md) "Session management & memory".
 
-Updated: 2026-12-03 - **#409 and #410 are deployed, compose and production: `0c77bb9`, VERSION 0.0.20, head
-`0092`. Documentation only (this PR, #411); no code, no decision.**
+Updated: 2026-12-03 - **Credit alerts, PR 2 of 2: the warning ahead. Every key's credit is read hourly and a
+low one is said before any call is refused (D439-D442, migration `0093`). Not committed or deployed when this
+was written.**
+- **The user's answers this session:** the three leftovers of the weekly reading (a 401 or a non-credit 403
+  on the installation's key retried and stored with the provider's body; the digest counting every `run`
+  notice as a scan that gave up; research's `runs` row saying `ok`) go to **a PR of their own, right after
+  this one** - not into it. The pace comes from stored readings, not `llm_calls` (D439). Scope and acceptance
+  criteria were approved before any code.
+- **Measured first (production, read-only, 2026-12-03 13:43 UTC):** account $7.20 left of $40, the key $37.80
+  of its $50 (account binds), $2.34 of calls in 7 days, about $0.59 a market day; no personal key saved, no
+  outage row. At that pace the **$5 line comes about 2026-12-09**, well before the 5-day line. `GET /key`
+  now also reports `budgets` / `effective_budget`; a workspace's budget may be readable ahead. Not built.
+- **What this PR adds.** AI service: `credit_watch.py` (reader, pace, levels, the warning rows),
+  `POST /llm/credit-watch`, the last reading on `GET /llm/credits`, `DatabaseOwnKeyStore.valid_keys()`.
+  Orchestrator: run kind `credit_watch` (hourly bucket, timer and CronJob `run-credit-watch` at :13),
+  `creditWarningNotices.ts` (also called by the proposal sweep, for a held notice), `GET
+  /settings/credit-warnings`. Web: `CreditWarningBanner` under the outage banner (hidden for a key that is
+  already refused), and the Admin "Balance and keys" card's hourly reading.
+- **Deliberate asymmetry:** the top bar's spend chip (D246-D250) still warns a non-admin about their own
+  key's limit at 5 days by `usage_weekly`; the banner adds the account's balance and is what the Telegram
+  message says. They can both show for one key; neither replaces the other.
+- **Verified:** Python 28 unit + 13 SQL tests for the watch, the full Python suite with integration, the
+  migration walk over the seed (0093 up, down, up); orchestrator Postgres tests as `traders_app` (171);
+  orchestrator, web and shared suites. Looked at against a fixture API (not the stack): banner and Admin
+  card at desktop and 375 px, English and Hebrew, level 1 and level 2 with the admin's two keys on one
+  account.
+- **Found by QA and fixed before the PR:** the top-up rule above (D440); a held notice said the figures of
+  when the warning opened, now the latest reading's; days left could overflow `numeric(10,2)` at a pace of a
+  few micro-USD and fail the run for every key (capped at `DAYS_LEFT_CAP`, and one key's write failure is now
+  that key's `unreadable`); a replaced personal key was paced from the old key's readings (now from its
+  `saved_at`). From the security review: `WatchedKey` no longer prints its key, and with no key vault the run
+  leaves users' warnings alone instead of closing them all.
+- **Left open, for the user:** (1) a non-admin whose saved key is on the installation's OpenRouter account
+  would see that account's balance and a pace that includes the installation's spend; their key can read
+  `GET /credits` itself, but it bends "a non-admin learns nothing of the installation's key". Not prevented.
+  (2) A personal key OpenRouter now refuses (401) stays `valid` until a call marks it, and keeps every hourly
+  run `degraded` meanwhile; the Admin card does not say whose key. (3) `account_ref` is a plain SHA-256, not
+  an HMAC: whoever reads the database and holds a candidate OpenRouter id can confirm it.
+- **Not verified:** no real OpenRouter read from this code, no Telegram message sent, nothing on compose or
+  production. After a deploy: `SELECT outcome, remaining_micro_usd, binding, pace_basis, days_left FROM
+  llm_credit_readings ORDER BY read_at DESC LIMIT 3` should show an `ok` row bound by the account within the
+  hour, and a level-1 warning once the account is under $5.
+
+Earlier: 2026-12-03 - **#409 and #410 are deployed, compose and production: `0c77bb9`, VERSION 0.0.20, head
+`0092`. Documentation only (#411); no code, no decision.**
 - **#410 was merged (`0c77bb9`, squash) and deployed 2026-12-03 about 06:40 UTC**, each on the user's word, compose
   first and then production, both databases backed up first. CI was 5 of 5; `alembic heads` on fresh `main`
   showed one head. Read on both after the deploy: head `0092`, `llm_credit_outages` there and empty,
@@ -7989,6 +8032,57 @@ Settings, because a collapsed row's height depends on the sizing rule (the user,
     - *Rejected:* keeping the mark and clearing it from a balance reading. Two things would then decide whether
       a key may be called, and they can disagree.
     - *The cost:* a key with no credit is called once a run until it is topped up. A refused call is free.
+439. **The warning ahead reads both of OpenRouter's limits every hour and keeps each reading; what is left is
+    the lower, and the pace is the difference between readings** (credit alerts PR 2, the user, 2026-12-03).
+    `credit_watch`, an hourly installation run, has the AI service read `GET /key` and `GET /credits` (both
+    free) for the installation's key and every valid saved personal key, and write one `llm_credit_readings`
+    row a key (`0093`), `unreadable` when either read failed. What is left is the key's `limit_remaining` or
+    the account's balance, whichever is lower, and the row says which binds. The pace is what that limit's
+    usage total grew since the oldest reading of the last 7 days, per day, once a day of readings exists;
+    before that, the key's own `llm_calls` of the last 7 days over 7. Readings older than 30 days are deleted
+    by the same run.
+    - *Rejected by the user:* the pace from `llm_calls` alone. It sees only this app's calls on that key, and
+      on 2026-12-02 about $20.60 of the account's usage came from other keys.
+    - *Rejected:* `GET /key`'s `usage_weekly`. It counts from Monday in UTC, so on a Monday morning it is a few
+      hours of spend, not a week.
+    - *Rejected:* the balance's own drop as the pace. A top-up raises it, and a week with a top-up would read
+      as negative spend. The usage totals only grow.
+    - **OpenRouter unreadable is no warning and no "all fine"** (the user's edge states): the reading is
+      `unreadable`, the run `degraded`, the Admin page says when the read failed, and nothing opens or clears.
+    - **Measured first (production, 2026-12-03 13:43 UTC):** account $7.20 left of $40 bought, key $37.80 of
+      $50, $2.34 of calls in 7 days (about $0.59 a market day). The account binds and the $5 line comes before
+      the 5-day line. `GET /key` now also reports `budgets` and `effective_budget` (scope `key_limit`); a
+      workspace's budget may be readable ahead now. Not read, by agreement.
+440. **A warning is a row a reading opens for a key and a level, and only a rise in what is left closes it**
+    (credit alerts PR 2, the user's answer 1, 2026-12-02). Level 1 at under $5 or 5 days at the pace, level 2
+    at under $1 or 1 day; `llm_credit_warnings` has at most one open row a key and level. A reading that
+    reaches a level opens what is not open (a drop straight past both opens both, and only level 2 is sent);
+    a reading below the warning's level whose remainder is above **the lowest any reading left since the
+    warning opened** closes it. That is a top-up or a raised limit: spending only lowers the remainder.
+    - *Rejected (QA, before the PR):* comparing with the remainder the warning opened at. A warning the days
+      line opened at $20, spent down to $8 and topped up to $18, stayed open with $18 left.
+    - *Rejected:* closing when the level no longer holds. Days left move with the pace: a quiet weekend lifts
+      4.9 days to 5.2 and Monday lowers it again, and every crossing would be a new message.
+    - *The cost:* a warning opened at $4.80 by a 5-day pace is not closed by a slower pace alone. It closes
+      at the next top-up, which is the event the user asked about.
+    - **A key no longer there** (removed, failed, or no installation key) has its warnings closed; a key not
+      read this hour has them left as they are.
+441. **The warning is told like an outage, once a level, and one account behind both of the admin's keys
+    is one message** (credit alerts PR 2, the user's answers 2 and 4, 2026-12-02). The installation's key's
+    warnings go to every active admin, a personal key's to its owner; claim, send, settle on `notifications`
+    (`credit_warning`); held by quiet hours and a mute and sent by the next sweep after they end (as D437).
+    Two open warnings of the same level, both bound by the account and on the same account, are one message
+    to a recipient, and the second counts as told. The account is known by `GET /key`'s `creator_user_id`,
+    stored only as a SHA-256 (`account_ref`): it identifies an OpenRouter user and is not this app's to keep.
+    - *Rejected:* one message a key. On 2026-12-02 both of the admin's keys would have been one $7.82 balance
+      said twice.
+    - *Rejected:* comparing the two balances to guess the account. Two accounts can hold the same amount.
+    - **A key without `creator_user_id`** is its own account: at worst a second message, never a missed one.
+442. **The Admin page shows the last scheduled reading beside the live balance** (credit alerts PR 2,
+    2026-12-03). `GET /llm/credits` keeps its live read (a top-up shows on reload, D360) and adds the latest
+    `llm_credit_readings` row of the installation's key: the key's limit and what is left of it, the
+    account's, which binds, the pace and its basis, the days left, when it was read, and whether that read
+    failed. Days left are shown as the warning computed them, so the page and the message agree.
 
 ## Bugs that cost real time, and the lesson from each
 
@@ -9340,7 +9434,20 @@ grant tests fail for the wrong reason.
 
 ## Where to go next
 
-### Next session: credit alerts, PR 2 - the warning ahead (written 2026-12-02)
+### Next session: the refused-key leftovers (written 2026-12-03)
+
+**State:** credit alerts PR 2 (D439-D442, `0093`) is the top of this file; whether it is merged and deployed
+is the server's to say, not this line's. No grant is open: every commit, merge and deploy is asked for,
+compose first.
+
+**Next, on the user's word, one PR of its own (the user, 2026-12-03):** the three leftovers of the weekly
+reading. (1) A 401, or a 403 that is not about credit, on the installation's key: tried three times, the scan
+"failed", and its stored error carries OpenRouter's body - the key's management address and spend - onto the
+agent's page (`AgentDecisions.tsx`). This one leaks, so it is first. (2) The digest counts every `run` notice
+as a scan that gave up. (3) The scheduled research's `runs` row says `ok` from the 202 and nothing tells the
+user a research run stopped for a reason other than credit. Measure each on production first.
+
+### Done: credit alerts, PR 2 - the warning ahead (written 2026-12-02)
 
 **State:** PR 1 (#410, D436-D438, `0092`) is merged and deployed to compose and production (`0c77bb9`,
 0.0.20, head `0092`, 2026-12-03). No grant is open: every commit, merge and deploy is asked for, compose

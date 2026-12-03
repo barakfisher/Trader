@@ -497,3 +497,18 @@ INSERT INTO llm_credit_outages (id, user_id, limit_kind, started_at, ended_at) V
 INSERT INTO notifications (user_id, agent_id, channel, ref_kind, ref_id, route, reason, status, sent_at, dedupe_key) VALUES
   ('00000000-0000-0000-0000-00000000000a', '90000000-0000-0000-0000-0000000000a1', 'telegram', 'credit_outage', 'c0000000-0000-0000-0000-000000000003', 'push', 'above_floor', 'sent', now() - interval '3 days', 'seed-n-credit-outage'),
   ('00000000-0000-0000-0000-00000000000a', '90000000-0000-0000-0000-0000000000a1', 'telegram', 'credit_restored', 'c0000000-0000-0000-0000-000000000003', 'push', 'above_floor', 'sent', now() - interval '2 days', 'seed-n-credit-restored');
+-- Credit readings and warnings (0093): an ok reading bound by the account with a
+-- pace from readings, one bound by the key with a pace from calls and no limit
+-- left to spend, and an unreadable one; a warning at each level, one closed.
+INSERT INTO llm_credit_readings (user_id, read_at, outcome, account_ref, key_limit_micro_usd, key_remaining_micro_usd, key_usage_micro_usd, account_purchased_micro_usd, account_used_micro_usd, remaining_micro_usd, binding, pace_micro_usd_per_day, pace_basis, days_left) VALUES
+  (NULL, now() - interval '2 hours', 'ok', repeat('a', 64), 50000000, 37795159, 12204841, 40000000, 32804752, 7195248, 'account', 334000, 'readings', 21.54),
+  ('00000000-0000-0000-0000-00000000000c', now() - interval '1 hour', 'ok', NULL, 10000000, 900000, 9100000, 40000000, 9100000, 900000, 'key', 0, 'calls', NULL),
+  (NULL, now() - interval '1 hour', 'unreadable', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL);
+INSERT INTO llm_credit_warnings (id, user_id, level, binding, account_ref, remaining_micro_usd, days_left, opened_at, closed_at) VALUES
+  ('c1000000-0000-0000-0000-000000000001', NULL, 1, 'account', repeat('a', 64), 4900000, 14.67, now() - interval '3 hours', NULL),
+  ('c1000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-00000000000c', 2, 'key', NULL, 900000, NULL, now() - interval '1 hour', NULL),
+  ('c1000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-00000000000c', 1, 'key', NULL, 4000000, 4.10, now() - interval '5 days', now() - interval '4 days');
+INSERT INTO notifications (user_id, agent_id, channel, ref_kind, ref_id, route, reason, status, sent_at, dedupe_key) VALUES
+  ('00000000-0000-0000-0000-00000000000a', '90000000-0000-0000-0000-0000000000a1', 'telegram', 'credit_warning', 'c1000000-0000-0000-0000-000000000001', 'push', 'above_floor', 'sent', now() - interval '3 hours', 'seed-n-credit-warning');
+INSERT INTO runs (id, kind, run_key, status) VALUES
+  ('20000000-0000-0000-0000-0000000000ae', 'credit_watch', 'credit_watch:installation:2026-12-03:13', 'ok');

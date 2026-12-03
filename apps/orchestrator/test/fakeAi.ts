@@ -115,6 +115,19 @@ export function createFakeAi(options: FakeAiOptions = {}): AiClient {
         unembedded: [],
       };
     },
+    /** The hourly credit reading: two keys read, one warning opened. */
+    async creditWatch() {
+      return {
+        status: 'done' as const,
+        reason: null,
+        keys: 2,
+        read: 2,
+        unreadable: 0,
+        opened: 1,
+        closed: 0,
+        deleted: 0,
+      };
+    },
     /** A claimed rescreen, accepted: the real one builds in the background. */
     async rescreen(runId: string) {
       return { run_id: runId, status: 'started' as const, reason: null };

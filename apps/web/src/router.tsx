@@ -21,6 +21,7 @@ import {
 } from '@tanstack/react-router';
 
 import { CreditOutageBanner } from './components/CreditOutageBanner.tsx';
+import { CreditWarningBanner } from './components/CreditWarningBanner.tsx';
 import { DeletionCancelledBanner } from './components/DeletionCancelledBanner.tsx';
 import { SpendReminder } from './components/SpendIndicator.tsx';
 import { AppBar } from './components/AppBar.tsx';
@@ -50,6 +51,7 @@ const rootRoute = createRootRoute({
       <SpendReminder />
       {/* D437: OpenRouter is refusing a key for lack of credit, so nothing runs. */}
       <CreditOutageBanner />
+      <CreditWarningBanner />
       {/* D264: this sign-in cancelled the account's deletion. */}
       <DeletionCancelledBanner />
       <Outlet />

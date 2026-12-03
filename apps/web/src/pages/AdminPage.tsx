@@ -42,6 +42,7 @@ import {
   dollarsTextToMicro,
   formatLatency,
   formatMicroUsd,
+  formatMicroUsdCents,
   microToDollarsText,
   nonZero,
   reasonLabel,
@@ -860,6 +861,7 @@ function CreditsCard() {
       {credits.data && (
         <div className="space-y-1 text-sm">
           <Credits credits={credits.data.credits} />
+          {credits.data.provider === 'openrouter' && <CreditWatch watch={credits.data.watch} />}
           <p className="text-xs text-text-muted">{t('admin.credits.note')}</p>
         </div>
       )}
@@ -887,6 +889,58 @@ function Credits({ credits }: { credits: AdminLlmCreditsResponse['credits'] }) {
       </p>
       {remaining <= 0 && <p className="text-loss">{t('admin.credits.none')}</p>}
     </>
+  );
+}
+
+/**
+ * The installation's key's last hourly reading (D442), as the warning computed
+ * it: the key's limit beside the account's balance, which runs out first, the
+ * pace and where it came from, and the days left. A failed read says so and
+ * when; it is never shown as a reading.
+ */
+export function CreditWatch({ watch }: { watch: AdminLlmCreditsResponse['watch'] }) {
+  const { t } = useTranslation();
+  return (
+    <div className="space-y-1 border-t border-border-subtle pt-2">
+      <p className="font-medium">{t('admin.credits.watchTitle')}</p>
+      {watch === null ? (
+        <p className="text-text-muted">{t('admin.credits.notYet')}</p>
+      ) : watch.outcome === 'unreadable' ? (
+        <p className="text-warn" title={formatExactTime(watch.readAt)}>
+          {t('admin.credits.readFailed', { age: formatAge(watch.readAt) })}
+        </p>
+      ) : (
+        <>
+          <p>
+            {watch.keyLimitMicroUsd === null || watch.keyRemainingMicroUsd === null
+              ? t('admin.credits.keyNoLimit')
+              : t('admin.credits.keyLimit', {
+                  remaining: formatMicroUsdCents(Math.max(watch.keyRemainingMicroUsd, 0)),
+                  limit: formatMicroUsdCents(watch.keyLimitMicroUsd),
+                })}
+          </p>
+          {watch.accountRemainingMicroUsd !== null && (
+            <p>{t('admin.credits.account', { remaining: formatMicroUsdCents(Math.max(watch.accountRemainingMicroUsd, 0)) })}</p>
+          )}
+          {watch.binding !== null && <p>{t(`admin.credits.binding.${watch.binding}`)}</p>}
+          {watch.paceMicroUsdPerDay !== null && watch.paceBasis !== null && watch.paceMicroUsdPerDay > 0 ? (
+            <p>
+              {t('admin.credits.pace', {
+                pace: formatMicroUsdCents(watch.paceMicroUsdPerDay),
+                basis: t(`admin.credits.paceBasis.${watch.paceBasis}`),
+              })}{' '}
+              {watch.daysLeft !== null &&
+                t('admin.credits.daysLeft', { days: formatNumber(Number(watch.daysLeft), { maximumFractionDigits: 1 }) })}
+            </p>
+          ) : (
+            <p className="text-text-muted">{t('admin.credits.noSpend')}</p>
+          )}
+          <p className="text-xs text-text-muted" title={formatExactTime(watch.readAt)}>
+            {t('admin.credits.readAt', { age: formatAge(watch.readAt) })}
+          </p>
+        </>
+      )}
+    </div>
   );
 }
 

@@ -60,6 +60,7 @@ vi.mock('../src/db/queries.js', () => ({
   getOrCreateUserSettings: vi.fn(async () => ({ ...DEFAULT_SETTINGS_ROW })),
   getMonthlySpend: vi.fn(async () => null),
   listOpenCreditOutages: vi.fn(async () => []),
+  listOpenCreditWarnings: vi.fn(async () => []),
   setSafetyLimit: vi.fn(async (_userId: string, limit: number | null) => limit),
   // Echoes the input back in row form, which is what the real statement's
   // RETURNING does. The route must be seen to render the stored row.
@@ -417,6 +418,57 @@ describe('the keys out of credit now (D437)', () => {
     const response = await app.request('/settings/credit-outages', { headers: { cookie } });
     expect(await response.json()).toEqual({ outages: [] });
     expect((await app.request('/settings/credit-outages')).status).toBe(401);
+  });
+});
+
+describe('the keys whose credit is running low (D440, D441)', () => {
+  let app: ReturnType<typeof buildApp>;
+  let cookie: string;
+  const readAt = new Date('2026-12-03T13:43:00.000Z');
+  const ACCOUNT = 'a'.repeat(64);
+  const row = (overrides: Record<string, unknown> = {}) => ({
+    warning_id: 'w-1',
+    key_owner: null as string | null,
+    level: 1 as 1 | 2,
+    binding: 'account' as 'account' | 'key',
+    account_ref: ACCOUNT as string | null,
+    read_remaining_micro_usd: '4800000' as string | null,
+    read_days_left: '14.37' as string | null,
+    read_binding: 'account' as 'account' | 'key' | null,
+    read_at: readAt as Date | null,
+    ...overrides,
+  });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    app = buildApp();
+    cookie = sessionCookie();
+  });
+
+  const warnings = async () => (await (await app.request('/settings/credit-warnings', { headers: { cookie } })).json()).warnings;
+
+  it("names each key by whose it is, at its highest open level, with its latest reading", async () => {
+    vi.mocked(queries.listOpenCreditWarnings).mockResolvedValueOnce([
+      row({ warning_id: 'w-2', level: 2, read_remaining_micro_usd: '800000', read_days_left: null }),
+      row(),
+      row({ warning_id: 'w-3', key_owner: USER.id, binding: 'key', read_binding: 'key', account_ref: null }),
+    ]);
+    expect(await warnings()).toEqual([
+      { key: 'installation', level: 2, binding: 'account', remainingMicroUsd: 800_000, daysLeft: null, readAt: readAt.toISOString() },
+      { key: 'own_key', level: 1, binding: 'key', remainingMicroUsd: 4_800_000, daysLeft: '14.37', readAt: readAt.toISOString() },
+    ]);
+    expect(queries.listOpenCreditWarnings).toHaveBeenCalledWith(USER.id);
+  });
+
+  it("is one line for the admin's two keys on one account, as the message said it", async () => {
+    vi.mocked(queries.listOpenCreditWarnings).mockResolvedValueOnce([row(), row({ warning_id: 'w-2', key_owner: USER.id })]);
+    expect(await warnings()).toEqual([expect.objectContaining({ key: 'both', level: 1, binding: 'account' })]);
+  });
+
+  it('leaves out a warning whose readings are all gone, and needs a session', async () => {
+    vi.mocked(queries.listOpenCreditWarnings).mockResolvedValueOnce([row({ read_remaining_micro_usd: null, read_at: null })]);
+    expect(await warnings()).toEqual([]);
+    expect((await app.request('/settings/credit-warnings')).status).toBe(401);
   });
 });
 

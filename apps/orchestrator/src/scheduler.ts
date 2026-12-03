@@ -66,6 +66,9 @@ export const INTERVALS_MS: Record<string, number> = {
   // Every minute against a one-minute bucket (D401): a trade approved for the
   // open fills within a minute of it. Nothing due answers without a run row.
   open_approvals: 60 * 1000,
+  // Hourly against an hourly bucket (D439): each reading is a point of the
+  // pace, and a missed hour is one point fewer, not a day without a warning.
+  credit_watch: 60 * 60 * 1000,
 };
 
 /** Stagger the first run of each kind so a restart does not fire both at once. */
@@ -97,6 +100,8 @@ const FIRST_RUN_DELAY_MS: Record<string, number> = {
   upcoming_ipos: 68_000,
   // After backfill and the snapshot, before the portfolio scan: a scan reads prices.
   agent_scans: 25_000,
+  // Before the digest, which stays last; nothing waits on it and it reads nothing the others write.
+  credit_watch: 66_000,
 };
 
 const timers: NodeJS.Timeout[] = [];
