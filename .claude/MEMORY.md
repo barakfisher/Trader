@@ -6,7 +6,7 @@ the reasoning behind it is not, and that is what this file is for. Maintained pe
 
 Updated: 2026-12-15 - **Phase E, PR 1: agents and Ask read a company's financial statements from SEC EDGAR
 (`get_fundamentals`), and the figure check reads "$47.9 billion" as the sum it names (#416, D447-D454, migration
-`0095`, VERSION 0.0.23). Not merged, not deployed.**
+`0095`, VERSION 0.0.23). Merged as 95cd526 and deployed to compose and production on 2026-12-15.**
 - **How it came about:** the user asked how the universe is used. Read on production (SELECT only, at
   `62cbc39`/`0094`): 67 scans in 30 days made 0 `search_universe` calls, both agents follow no topics, Ask
   never searched it, screened sizes date from the 2026-09-24 snapshot, and 0 of 10 Hebrew topics resolve
@@ -36,8 +36,19 @@ Updated: 2026-12-15 - **Phase E, PR 1: agents and Ask read a company's financial
   mapping on live SEC data (`scripts/measure_fundamentals.py`, D448), and the names on KO, NVDA, CRWD, HD and
   WMT. An independent QA review (bf-qa); its findings are fixed here: the names, the "switched off" note,
   and tests that could not fail (the caps).
+- **Deployed, compose first (2026-12-15, each on the user's word):** each database backed up, then `0095`
+  walked up, down and up over a copy (production's dump restored into a scratch database on `traders-eval-ci`)
+  before the live one was touched.
+  - *Compose:* head `0095`; a live fetch of KO from inside the container stored one `ok` row (10 years, 8
+    quarters, "fiscal 2025"). `FUNDAMENTALS_PROVIDER` is not in compose's `.env`, so it reads EDGAR, the default.
+  - *Production:* head `0095` at 95cd526; `FUNDAMENTALS_PROVIDER` unset there too (EDGAR); a lookup of NVDA
+    from the container reached SEC. `company_fundamentals` is empty until a model calls the tool. 96 scans
+    as before.
+  - The main checkout's `.venv` lacks `cryptography`, so a hand-run `alembic` walk fails there; run it from a
+    worktree's `.venv` on the same commit.
 - **Not verified:** no real model has called `get_fundamentals` (a paid run is the user's word); no scan or
-  Ask answer on a stack has quoted it; production has not run `0095`.
+  Ask answer has quoted it. The first scheduled scan that calls it should leave a row in
+  `company_fundamentals` and a `get_fundamentals` step on the agent's scans tab.
 
 Earlier: 2026-12-03 - **The refused-key leftovers of the weekly reading: no provider body is stored or shown,
 a non-credit refusal stops at once and is said, and a scheduled research run that stopped is marked and, when
