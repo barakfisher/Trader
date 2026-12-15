@@ -12,6 +12,8 @@ from app.corpus.embeddings import BaseEmbedder
 from app.corpus.vector_store import VectorStore
 from app.filings.base import FilingsProvider
 from app.filings.registry import build_filings_provider
+from app.fundamentals.base import FundamentalsProvider
+from app.fundamentals.registry import build_fundamentals_provider
 from app.llm.payer import PayerRefusal
 from app.providers.registry import MarketDataService
 from app.universe.membership import DatabaseMembership, UniverseMembership
@@ -97,3 +99,8 @@ def payer_refusal(request: Request, user_id: str) -> PayerRefusal | None:
 def get_filings_provider(settings: SettingsDep) -> FilingsProvider | None:
     """None when `filings_provider` is `off` (D404)."""
     return build_filings_provider(settings)
+
+
+def get_fundamentals_provider(settings: SettingsDep) -> FundamentalsProvider | None:
+    """None when `fundamentals_provider` is `off`: `get_fundamentals` answers from the store."""
+    return build_fundamentals_provider(settings)

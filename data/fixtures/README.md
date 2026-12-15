@@ -7,6 +7,7 @@ Deterministic offline data so the whole system runs with **no API keys and no ne
 | `instruments.json` | `FixtureProvider` symbol resolution |
 | `quotes.json` | `FixtureProvider` prices and FX rates |
 | `demo-portfolio.csv` / `.json` | import wizard demo, importer tests |
+| `fundamentals.json` | `FixtureFundamentalsProvider`: SEC `companyfacts` for KO and JPM (real filings, trimmed to the tags `app/fundamentals/statements.py` reads), a ticker map, and `NOXBRL`, a company with no facts |
 | `filings.json` | `FixtureFilingsProvider`: EDGAR search rows and submissions for the upcoming-IPO run (Anthropic's real 2026 filings, three invented registrants) |
 
 `MARKET_DATA_PROVIDERS=fixture,yfinance` means fixture symbols answer instantly and

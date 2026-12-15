@@ -415,3 +415,51 @@ def test_a_date_in_words_the_evidence_states_passes(written):
 )
 def test_a_date_in_words_the_evidence_does_not_state_is_refused(written, offender):
     assert offender in unsourced_figures(f"NET rose 7.29% on {written}.", SIGMA_MOVE)
+
+
+# -- scale words (2026-12-15) --------------------------------------------------
+
+SCALED = {"currency": "USD", "revenue": "47941000000.00", "change_pct": 0.025}
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "revenue of $47.9 billion",
+        "revenue of $47.94B",
+        "revenue of $48 billion",
+        "revenue of $47,941 million",
+        "revenue of 47.9 bn",
+        "הכנסות של 47.9 מיליארד דולר",
+        "הכנסות של 47,941 מיליון דולר",
+    ],
+)
+def test_a_sum_written_with_its_scale_is_the_sum(text: str) -> None:
+    assert unsourced_figures(text, SCALED) == []
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # A different sum, at the precision written.
+        "revenue of $47.8 billion",
+        # The loophole closed: 2.5 sits in the evidence as a 2.5% move, and
+        # "$2.5 billion" used to pass on it.
+        "revenue of $2.5 billion",
+        "an invented 2.5 מיליארד",
+    ],
+)
+def test_a_sum_the_evidence_does_not_state_is_refused(text: str) -> None:
+    assert unsourced_figures(text, SCALED) != []
+
+
+def test_a_letter_scales_only_after_a_currency_sign() -> None:
+    # "3M" alone is as often the company as three million; read as 3.
+    assert unsourced_figures("3M reported", {"count": 3}) == []
+    assert unsourced_figures("$3M raised", {"count": 3}) == ["3"]
+
+
+def test_a_scaled_sum_in_evidence_text_sources_its_quote() -> None:
+    evidence = {"title": "Acme raised $2.5 billion in its listing"}
+    assert unsourced_figures("Acme raised $2.5 billion", evidence) == []
+    assert unsourced_figures("Acme raised $2.5 million", evidence) == ["2.5"]

@@ -24,6 +24,13 @@ different number:
   * rounding - a value is accepted if it rounds to the written figure at the
     precision the writer chose, so "8.5%" matches -0.08502 but "8.6%" does not;
   * an unsigned mention - "fell 8.5%" drops the minus that "-8.5%" carries;
+  * a scale word - "$47.9 billion", "$47.9B", "47.9 מיליארד" is 47,900,000,000
+    and ONLY that, checked at the precision written (half of 0.1 billion). Until
+    2026-12-15 the word was ignored and "$2.5 billion" read as 2.5, so an
+    invented sum of billions passed whenever a 2.5 sat anywhere in the evidence
+    (a 2.5% move). A letter (B, M, K, T) scales only after a currency sign:
+    "3M" alone is the company as often as three million. Evidence text is read
+    the same way, so a headline's "$2.5 billion" sources the thesis that quotes it;
   * numbers quoted from evidence strings, such as a headline containing "20-year"
     or a date containing 2026;
   * a window the evidence names in a key: tools label their windows as keys
@@ -73,6 +80,23 @@ _RATIO_MARKERS = ("pct", "ratio", "weight", "drift")
 _PERCENT_AFTER = re.compile(
     r" ?(?:%|percent(?:age)?(?![a-z])|per cent(?![a-z])|אחוז)", re.IGNORECASE
 )
+
+#: A scale straight after a number: a word (one space allowed) in English or
+#: Hebrew, or - after a currency sign only - a letter joined to it. Longest
+#: first, so "billion" is not read as "b".
+_SCALES = {
+    "trillion": 12, "tn": 12, "טריליון": 12,
+    "billion": 9, "bn": 9, "מיליארד": 9, "מיליארדים": 9,
+    "million": 6, "mn": 6, "mm": 6, "מיליון": 6, "מיליונים": 6,
+    "thousand": 3, "אלף": 3, "אלפים": 3,
+}  # fmt: skip
+_SCALE_WORD = re.compile(
+    r" ?(" + "|".join(sorted(_SCALES, key=len, reverse=True)) + r")(?![a-zא-ת])", re.IGNORECASE
+)
+_SCALE_LETTERS = {"t": 12, "b": 9, "m": 6, "k": 3}
+_SCALE_LETTER = re.compile(r"([TBMKtbmk])(?![A-Za-z])")
+#: Currency signs a letter scale may follow: "$47.9B", "₪3.2M".
+_CURRENCY_SIGNS = "$€£₪¥"
 
 #: Dashes a model writes for "-": hyphen, non-breaking hyphen, figure dash, en
 #: dash, minus. Read as "-" for the check only, so "7‑day" names the window
@@ -255,10 +279,15 @@ def sourced_values(
         # A date sources no figure: on the 23rd an invented "23%" read as sourced,
         # and a timestamp's clock whitelists most small integers. The text's own
         # dates are matched as dates instead (`_as_checked`).
-        for token in _NUMBER_PATTERN.findall(_DATE.sub(" ", evidence)):
-            number = _parse(token)
-            if number is not None:
-                found |= {number, -number}
+        undated = _DATE.sub(" ", evidence)
+        for match in _NUMBER_PATTERN.finditer(undated):
+            number = _parse(match.group())
+            if number is None:
+                continue
+            found |= {number, -number}
+            scale = scale_after(undated, match.start(), match.end())
+            if scale is not None:
+                found |= {number.scaleb(scale), -number.scaleb(scale)}
         return found
 
     if isinstance(evidence, Iterable) and not isinstance(evidence, str | bytes):
@@ -272,6 +301,17 @@ def sourced_values(
     if number is not None:
         found |= _forms_for(_key, number, _currency, percent)
     return found
+
+
+def scale_after(text: str, start: int, end: int) -> int | None:
+    """The power of ten a scale after the number at `start:end` multiplies it by, or None."""
+    word = _SCALE_WORD.match(text, end)
+    if word is not None:
+        return _SCALES[word.group(1).lower()]
+    letter = _SCALE_LETTER.match(text, end)
+    if letter is not None and start > 0 and text[start - 1] in _CURRENCY_SIGNS:
+        return _SCALE_LETTERS[letter.group(1).lower()]
+    return None
 
 
 def _parse(token: str) -> Decimal | None:
@@ -437,8 +477,14 @@ def _figures(text: str, evidence: Mapping[str, object]) -> list[tuple[str, bool]
         places = -written.as_tuple().exponent if written.as_tuple().exponent < 0 else 0
         if _is_named_window(token, text, match.start(), match.end(), windows):
             continue
-        is_percent = _PERCENT_AFTER.match(text, match.end()) is not None
-        supported = _supported(written, places, as_percent if is_percent else sourced)
+        scale = scale_after(text, match.start(), match.end())
+        if scale is not None:
+            # Checked as the sum it names, at the precision it was written:
+            # "$47.9 billion" is 47,900,000,000 give or take 50,000,000.
+            supported = _supported(written.scaleb(scale), places - scale, sourced)
+        else:
+            is_percent = _PERCENT_AFTER.match(text, match.end()) is not None
+            supported = _supported(written, places, as_percent if is_percent else sourced)
         figures.append((_as_written(token, text, match.start()), supported))
 
     return figures

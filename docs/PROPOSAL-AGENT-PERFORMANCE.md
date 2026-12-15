@@ -636,6 +636,11 @@ the evidence, and the Research page says who rates and what it costs.
 - **PR, beside it:** log figures sourced only from the instructions (section 7.1, D227), then a week of scans gives a rate
   and the user decides whether to tighten.
 
+**Built, 2026-12-15 (PR 1, D447-D454):** `get_fundamentals` for agents and Ask: annual years with ROIC, ROE,
+free cash flow and debt to EBIT computed in code, quarters as each 10-Q reported them, financial companies read by
+ROE; fetched on demand and kept a day. The figure check now reads "$47.9 billion" as the sum. Not yet: research
+evidence, the log of figures sourced only from the instructions, Appendix B's new text.
+
 *Done when:* a thesis can quote a ROIC the validator traces to a tool result; a missing field is `null` and the agent says
 so; tests stay hermetic on fixtures. Empty, stale and source-down cases are covered.
 

@@ -71,6 +71,7 @@ function subjectOf(tool: ScanToolName, args: Record<string, unknown>): string | 
     case 'get_findings':
     case 'get_news':
     case 'get_position':
+    case 'get_fundamentals':
       return symbol(args.symbol);
   }
 }

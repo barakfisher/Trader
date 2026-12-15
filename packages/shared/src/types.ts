@@ -2192,6 +2192,7 @@ export const SCAN_TOOLS = [
   'get_news',
   'get_position',
   'explain_concept',
+  'get_fundamentals',
 ] as const;
 export type ScanToolName = (typeof SCAN_TOOLS)[number];
 

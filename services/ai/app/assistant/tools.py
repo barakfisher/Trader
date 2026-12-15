@@ -46,6 +46,7 @@ SHARED = (
     "get_findings",
     "get_news",
     "explain_concept",
+    "get_fundamentals",
 )
 #: Rows any one list answer returns: enough to answer from, few enough to stay cheap.
 MAX_ROWS = 15

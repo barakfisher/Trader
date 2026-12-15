@@ -658,6 +658,7 @@ const EN_TOOLS: Record<ScanToolName, string> = {
   get_news: 'news',
   get_position: 'position',
   explain_concept: 'glossary',
+  get_fundamentals: 'financial statements',
 };
 
 /** A search phrase is quoted; a symbol is not. */
@@ -1339,6 +1340,7 @@ const HE_TOOLS: Record<ScanToolName, string> = {
   get_news: 'חדשות',
   get_position: 'פוזיציה',
   explain_concept: 'מילון מונחים',
+  get_fundamentals: 'דוחות כספיים',
 };
 
 function heDays(days: number): string {
