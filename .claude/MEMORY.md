@@ -5,7 +5,7 @@ the reasoning behind it is not, and that is what this file is for. Maintained pe
 [CLAUDE.md](../CLAUDE.md) "Session management & memory".
 
 Updated: 2026-12-15 - **Phase E, PR 1: agents and Ask read a company's financial statements from SEC EDGAR
-(`get_fundamentals`), and the figure check reads "$47.9 billion" as the sum it names (D447-D454, migration
+(`get_fundamentals`), and the figure check reads "$47.9 billion" as the sum it names (#416, D447-D454, migration
 `0095`, VERSION 0.0.23). Not merged, not deployed.**
 - **How it came about:** the user asked how the universe is used. Read on production (SELECT only, at
   `62cbc39`/`0094`): 67 scans in 30 days made 0 `search_universe` calls, both agents follow no topics, Ask
@@ -8227,7 +8227,7 @@ Settings, because a collapsed row's height depends on the sizing rule (the user,
       only, and a join to choose a sentence is one more place for the count to go wrong.
 
 447. **Financial statements are the universe's first new knowledge, ahead of phases B and C; their first PR is
-    a tool for agents and Ask** (the user, phase E PR 1, 2026-12-15). Asked after a read-only reading of
+    a tool for agents and Ask** (#416, the user, phase E PR 1, 2026-12-15). Asked after a read-only reading of
     production: 67 agent scans in 30 days called `search_universe` 0 times, both agents follow no topics, and
     the screened members' sizes date from the 2026-09-24 snapshot. PR 1 is `FundamentalsProvider`, the
     stored statements, `get_fundamentals` and the ratios; no page, no research evidence, no briefing, no DCF.
@@ -8235,7 +8235,7 @@ Settings, because a collapsed row's height depends on the sizing rule (the user,
     - *Rejected first:* a daily company size, earnings dates, a Hebrew bridge for topics (measured: 0 of 10
       Hebrew topics resolve, 10 of 10 in English). Each is smaller; each is still open.
     - **Out of D415's order on purpose:** E's "done when" does not depend on B or C.
-448. **Our own bounded mapping over `companyfacts`, not `edgartools`** (the user, 2026-11-09; built in phase E
+448. **Our own bounded mapping over `companyfacts`, not `edgartools`** (#416; the user, 2026-11-09; built in phase E
     PR 1). Measured on the 75 largest non-financials: all six fields at 5 years 47 against 30, at 10 years
     40 against 14, at a cost of 42 packages and 256 MB. Re-measured with this PR's mapping on 2026-12-15
     (`scripts/measure_fundamentals.py`, 220 universe stocks): 50 of the 65 largest non-financials with a
@@ -8244,14 +8244,14 @@ Settings, because a collapsed row's height depends on the sizing rule (the user,
     defined more widely (JNJ, CAT, DE, IBM, RTX, TMUS, CRWD, UNH, T, CVX), and WELL, whose $1,050M is its
     filed "Payments for Capital Improvements". Do not re-propose the library without new evidence.
 449. **Statements are fetched on demand and kept a day; a miss is kept like a hit; the store answers, with its
-    date, when SEC cannot** (the user, 2026-12-15). `company_fundamentals` (`0095`) is keyed by ticker, holds
+    date, when SEC cannot** (#416, the user, 2026-12-15). `company_fundamentals` (`0095`) is keyed by ticker, holds
     the mapped periods (not the 3 MB file) and `MAPPING_VERSION`, so a changed mapping re-fetches.
     - *Rejected:* the whole universe nightly (about 8 GB a night for companies nobody asks about). Its one
       gain, screening by a figure, can be added later without changing the tool.
     - *Rejected:* a week (a 10-Q filed yesterday unseen for days in earnings season); asking SEC whether
       anything new was filed first (two requests and one more failure to save 3 MB).
 450. **The agent picks annual or quarterly; a quarter is as the 10-Q reported it, each flow with its months; no
-    fourth quarter or trailing twelve months is derived; ratios are annual only** (the user, 2026-12-15:
+    fourth quarter or trailing twelve months is derived; ratios are annual only** (#416, the user, 2026-12-15:
     "every kind of report available, not all of them sent on every call"). The quarters cost nothing extra:
     they are in the same `companyfacts` file. Each period carries its fiscal year and quarter, because a
     thesis writes "fiscal 2025" and the figure check does not read a year out of a date. **The name is
@@ -8266,11 +8266,11 @@ Settings, because a collapsed row's height depends on the sizing rule (the user,
     - *Rejected:* annual only. *Rejected:* a derived TTM - a figure no filing states, from cumulative
       10-Q figures, with a fourth quarter to compute.
 451. **A financial company gets its reported figures, ROE and book value per share; EBIT, ROIC and debt to EBIT
-    are `null` with "not meaningful for a financial company"** (the user, 2026-12-15). Financial is Yahoo's
+    are `null` with "not meaningful for a financial company"** (#416, the user, 2026-12-15). Financial is Yahoo's
     sector "Financial Services" from the universe; a ticker outside the universe says its sector is unknown.
     Measured: 0 of 14 large financials had the six fields; ROE was there for all 27 sampled with a year.
     - *Rejected:* "not available" for them: a bank could never be argued for.
-452. **The evidence validator reads a scale word as the sum it names** (the user, 2026-12-15): "$47.9 billion",
+452. **The evidence validator reads a scale word as the sum it names** (#416, the user, 2026-12-15): "$47.9 billion",
     "47.9 bn", "47.9 מיליארד" are 47,900,000,000 at the precision written; a letter (B, M, K, T) only after a
     currency sign, since "3M" is a company as often as a sum; text in the evidence is read the same way, so a
     headline's "$2.5 billion" still sources its quote. **It closes a hole:** until now the word was ignored
@@ -8278,7 +8278,7 @@ Settings, because a collapsed row's height depends on the sizing rule (the user,
     narration and research alike.
     - *Rejected:* amounts in millions with "copy as given". Less readable, a model that rescales is sent
       back, and the hole stays.
-453. **A ticker's CIK comes from EDGAR's company lookup, and the two EDGAR clients share one spacing** (phase E
+453. **A ticker's CIK comes from EDGAR's company lookup, and the two EDGAR clients share one spacing** (#416, phase E
     PR 1, 2026-12-15). SEC's ticker map (`www.sec.gov/files/company_tickers.json`) answered 403 to the
     default User-Agent, like the Archives (D404); `efts.sec.gov`'s lookup and `data.sec.gov` answered 200, so
     nothing asks the user for a contact address. The CIK kept is the hit whose ticker list holds the symbol
@@ -8287,7 +8287,7 @@ Settings, because a collapsed row's height depends on the sizing rule (the user,
     - **Debt:** a ticker SEC moved to a new registrant has only its history: XOM is ExxonMobil Holdings Corp
       since 2026, with no annual years yet. Following a predecessor is not built.
 454. **The ratios' definitions are the common ones, written in `ratios.py`, and a missing input is `None`**
-    (phase E PR 1, 2026-12-15; not asked, as low risk). EBIT is operating income, else pre-tax income plus
+    (#416, phase E PR 1, 2026-12-15; not asked, as low risk). EBIT is operating income, else pre-tax income plus
     interest (`ebit_basis` says which); ROIC is EBIT after the year's effective tax over debt plus equity less
     cash; a loss year's after-tax EBIT is its EBIT; a profitable year with no usable rate has no ROIC.
     - *Rejected:* a statutory tax rate when the effective one is unusable. A constant would be a figure the
