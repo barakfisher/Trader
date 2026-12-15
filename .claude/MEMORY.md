@@ -4,7 +4,42 @@ Written for a session that has never seen the conversation that built this. The 
 the reasoning behind it is not, and that is what this file is for. Maintained per
 [CLAUDE.md](../CLAUDE.md) "Session management & memory".
 
-Updated: 2026-12-03 - **The refused-key leftovers of the weekly reading: no provider body is stored or shown,
+Updated: 2026-12-15 - **Phase E, PR 1: agents and Ask read a company's financial statements from SEC EDGAR
+(`get_fundamentals`), and the figure check reads "$47.9 billion" as the sum it names (#416, D447-D454, migration
+`0095`, VERSION 0.0.23). Not merged, not deployed.**
+- **How it came about:** the user asked how the universe is used. Read on production (SELECT only, at
+  `62cbc39`/`0094`): 67 scans in 30 days made 0 `search_universe` calls, both agents follow no topics, Ask
+  never searched it, screened sizes date from the 2026-09-24 snapshot, and 0 of 10 Hebrew topics resolve
+  (10 of 10 in English; `text-embedding-3-small` does not bridge Hebrew to the English descriptions). The user
+  chose statements first, then answered five questions one at a time (D447, D449-D451) and the validator
+  question the build raised (D452).
+- **What changed.** `app/fundamentals/`: `statements.py` (the tag map, per-period alternatives, restatements,
+  quarters as reported, the cover's share count), `ratios.py`, `edgar.py` and `fixture.py` behind
+  `FundamentalsProvider`, `store.py` and `lookup.py` (a day, `0095`), `answer.py` (the tool). `get_fundamentals`
+  is in the agents' tools and Ask's shared set, with its name in `SCAN_TOOLS`, both web catalogues and both
+  Telegram catalogues. `app/filings/edgar_client.py` is the EDGAR HTTP client both providers share.
+  `FUNDAMENTALS_PROVIDER` (edgar by default; fixture in `.env.example`, kind and the tests).
+  `evidence_validator.py` reads scale words.
+- **Lesson - the figure check reads no year out of a date.** The first end-to-end test wrote "fiscal 2025"
+  and was refused, because the answer only said `2025-12-31`. Each period now carries SEC's own `fy`/`fp`.
+  A tool whose subject is a period has to state the period's name as a figure, not only its dates.
+- **Lesson - a label in a filing is the filer's typing, not a fact.** SEC's `fy` belongs to the filing, is
+  copied onto every comparative column, and is sometimes simply wrong (CrowdStrike). Anything the figure check
+  will source has to be checked against something it cannot contradict - here, the period's own dates (D450).
+- **Lesson - an accession number is figures.** The answer leaves out accessions and CIKs: "0001628280-26-050503"
+  would source 26 and 50503 for any thesis. They stay in the store.
+- **Debt, as consequences:** a debt-free company usually tags no debt and so has no ROIC (D454); foreign
+  filers (20-F, 40-F, IFRS) have no figures (17 of the 100 largest); XOM moved to a new registrant with no
+  history (D453); the cover's share count is weeks after the year's end and says so (`_as_of`).
+- **Verified:** Python unit suite and ruff; `tests/integration/test_company_fundamentals_sql.py` and the
+  migration walk on `traders-eval-ci`; orchestrator (1,834), web (859), shared (70) and typecheck. The
+  mapping on live SEC data (`scripts/measure_fundamentals.py`, D448), and the names on KO, NVDA, CRWD, HD and
+  WMT. An independent QA review (bf-qa); its findings are fixed here: the names, the "switched off" note,
+  and tests that could not fail (the caps).
+- **Not verified:** no real model has called `get_fundamentals` (a paid run is the user's word); no scan or
+  Ask answer on a stack has quoted it; production has not run `0095`.
+
+Earlier: 2026-12-03 - **The refused-key leftovers of the weekly reading: no provider body is stored or shown,
 a non-credit refusal stops at once and is said, and a scheduled research run that stopped is marked and, when
 the user must act, told (#414, D443-D446, VERSION 0.0.22, migration `0094`). Merged as 62cbc39 and deployed to compose and production on 2026-12-03.**
 - **The user's answers, one question at a time (2026-12-03):** (1) the provider bodies already stored are
@@ -8190,6 +8225,75 @@ Settings, because a collapsed row's height depends on the sizing rule (the user,
     11-27), so the miscount the weekly reading saw would have begun with D445.
     - *Rejected:* a `run` notice told apart by the `runs` row's kind. The digest reads notification rows
       only, and a join to choose a sentence is one more place for the count to go wrong.
+
+447. **Financial statements are the universe's first new knowledge, ahead of phases B and C; their first PR is
+    a tool for agents and Ask** (#416, the user, phase E PR 1, 2026-12-15). Asked after a read-only reading of
+    production: 67 agent scans in 30 days called `search_universe` 0 times, both agents follow no topics, and
+    the screened members' sizes date from the 2026-09-24 snapshot. PR 1 is `FundamentalsProvider`, the
+    stored statements, `get_fundamentals` and the ratios; no page, no research evidence, no briefing, no DCF.
+    - *Rejected:* the data layer alone first. Nothing a scan could be judged by until a second PR.
+    - *Rejected first:* a daily company size, earnings dates, a Hebrew bridge for topics (measured: 0 of 10
+      Hebrew topics resolve, 10 of 10 in English). Each is smaller; each is still open.
+    - **Out of D415's order on purpose:** E's "done when" does not depend on B or C.
+448. **Our own bounded mapping over `companyfacts`, not `edgartools`** (#416; the user, 2026-11-09; built in phase E
+    PR 1). Measured on the 75 largest non-financials: all six fields at 5 years 47 against 30, at 10 years
+    40 against 14, at a cost of 42 packages and 256 MB. Re-measured with this PR's mapping on 2026-12-15
+    (`scripts/measure_fundamentals.py`, 220 universe stocks): 50 of the 65 largest non-financials with a
+    10-K year hold all six at 5 years (44 at 10); 304 of 325 newest-year figures within 2% of yfinance, and
+    each of the 19 others explained - a year yfinance does not have yet (AMAT, ADI), capex or equity
+    defined more widely (JNJ, CAT, DE, IBM, RTX, TMUS, CRWD, UNH, T, CVX), and WELL, whose $1,050M is its
+    filed "Payments for Capital Improvements". Do not re-propose the library without new evidence.
+449. **Statements are fetched on demand and kept a day; a miss is kept like a hit; the store answers, with its
+    date, when SEC cannot** (#416, the user, 2026-12-15). `company_fundamentals` (`0095`) is keyed by ticker, holds
+    the mapped periods (not the 3 MB file) and `MAPPING_VERSION`, so a changed mapping re-fetches.
+    - *Rejected:* the whole universe nightly (about 8 GB a night for companies nobody asks about). Its one
+      gain, screening by a figure, can be added later without changing the tool.
+    - *Rejected:* a week (a 10-Q filed yesterday unseen for days in earnings season); asking SEC whether
+      anything new was filed first (two requests and one more failure to save 3 MB).
+450. **The agent picks annual or quarterly; a quarter is as the 10-Q reported it, each flow with its months; no
+    fourth quarter or trailing twelve months is derived; ratios are annual only** (#416, the user, 2026-12-15:
+    "every kind of report available, not all of them sent on every call"). The quarters cost nothing extra:
+    they are in the same `companyfacts` file. Each period carries its fiscal year and quarter, because a
+    thesis writes "fiscal 2025" and the figure check does not read a year out of a date. **The name is
+    taken only from the filing whose own period it is, and only when the dates agree with it** (a year:
+    the calendar year it ends in; a quarter: the year its fiscal year ends in); otherwise it is `None`.
+    - *Found by the QA review:* the first version took the first filing that mentions a period, often a
+      later 10-K repeating it as a comparative - KO's 2024 quarters came out "2025", and a thesis
+      calling 2023 figures "fiscal 2025" would have passed the check.
+    - *Found live:* SEC's `fy` is what the filer typed. CrowdStrike's 10-K for the year ending January
+      2025 (its fiscal 2025) says `fy=2024`. Home Depot names a year for the year it starts, so it gets
+      no names at all: a true name refused costs a sent-back draft, a false one passed costs the check.
+    - *Rejected:* annual only. *Rejected:* a derived TTM - a figure no filing states, from cumulative
+      10-Q figures, with a fourth quarter to compute.
+451. **A financial company gets its reported figures, ROE and book value per share; EBIT, ROIC and debt to EBIT
+    are `null` with "not meaningful for a financial company"** (#416, the user, 2026-12-15). Financial is Yahoo's
+    sector "Financial Services" from the universe; a ticker outside the universe says its sector is unknown.
+    Measured: 0 of 14 large financials had the six fields; ROE was there for all 27 sampled with a year.
+    - *Rejected:* "not available" for them: a bank could never be argued for.
+452. **The evidence validator reads a scale word as the sum it names** (#416, the user, 2026-12-15): "$47.9 billion",
+    "47.9 bn", "47.9 מיליארד" are 47,900,000,000 at the precision written; a letter (B, M, K, T) only after a
+    currency sign, since "3M" is a company as often as a sum; text in the evidence is read the same way, so a
+    headline's "$2.5 billion" still sources its quote. **It closes a hole:** until now the word was ignored
+    and "$2.5 billion" passed whenever a 2.5 sat in the evidence, a 2.5% move included - in scans, Ask,
+    narration and research alike.
+    - *Rejected:* amounts in millions with "copy as given". Less readable, a model that rescales is sent
+      back, and the hole stays.
+453. **A ticker's CIK comes from EDGAR's company lookup, and the two EDGAR clients share one spacing** (#416, phase E
+    PR 1, 2026-12-15). SEC's ticker map (`www.sec.gov/files/company_tickers.json`) answered 403 to the
+    default User-Agent, like the Archives (D404); `efts.sec.gov`'s lookup and `data.sec.gov` answered 200, so
+    nothing asks the user for a contact address. The CIK kept is the hit whose ticker list holds the symbol
+    exactly ("KO", never Koss). `edgar_client.py` holds one process-wide spacing under SEC's limit, so the
+    IPO run and a scan's call cannot together exceed it.
+    - **Debt:** a ticker SEC moved to a new registrant has only its history: XOM is ExxonMobil Holdings Corp
+      since 2026, with no annual years yet. Following a predecessor is not built.
+454. **The ratios' definitions are the common ones, written in `ratios.py`, and a missing input is `None`**
+    (#416, phase E PR 1, 2026-12-15; not asked, as low risk). EBIT is operating income, else pre-tax income plus
+    interest (`ebit_basis` says which); ROIC is EBIT after the year's effective tax over debt plus equity less
+    cash; a loss year's after-tax EBIT is its EBIT; a profitable year with no usable rate has no ROIC.
+    - *Rejected:* a statutory tax rate when the effective one is unusable. A constant would be a figure the
+      filing never stated.
+    - **Debt:** a company with no debt usually tags none, which reads as missing, so it has no ROIC (23 of
+      100 random non-financials lacked a debt figure). Telling "no debt" from "not tagged" is not built.
 
 ## Bugs that cost real time, and the lesson from each
 

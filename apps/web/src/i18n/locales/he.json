@@ -679,7 +679,8 @@
           "get_findings": "ממצאים",
           "get_news": "חדשות",
           "get_position": "פוזיציה",
-          "explain_concept": "מילון מונחים"
+          "explain_concept": "מילון מונחים",
+          "get_fundamentals": "דוחות כספיים"
         },
         "quoted": "\"{{text}}\"",
         "tradingDays_one": "יום מסחר אחד",

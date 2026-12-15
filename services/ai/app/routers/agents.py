@@ -56,6 +56,7 @@ from app.deps import (
     payer_refusal,
     require_internal_key,
 )
+from app.fundamentals.registry import build_fundamentals_provider
 from app.llm.factory import configured_model
 from app.models import (
     AgentRecheckRequest,
@@ -109,6 +110,7 @@ async def scan_agent(
         user_id=user_id,
         agent_id=agent.agent_id,
         news=news_on_demand(settings, engine, getattr(request.app.state, "redis", None)),
+        fundamentals=build_fundamentals_provider(settings),
     )
     try:
         result = await run_scan(
@@ -157,6 +159,7 @@ async def recheck_proposal(
         user_id=user_id,
         agent_id=agent.agent_id,
         news=news_on_demand(settings, engine, getattr(request.app.state, "redis", None)),
+        fundamentals=build_fundamentals_provider(settings),
     )
     try:
         result = await run_recheck(

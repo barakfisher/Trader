@@ -264,6 +264,7 @@ _DATA = {
     "search_universe": "Universe search",
     "get_product_guide": "How TikLens works",
     "get_universe_info": "The universe snapshot",
+    "get_fundamentals": "SEC financial statements",
 }
 
 

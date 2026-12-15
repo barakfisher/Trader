@@ -31,6 +31,7 @@ def settings() -> Settings:
         _env_file=None,
         app_env="test",
         market_data_providers="fixture",
+        fundamentals_provider="fixture",
         fixtures_dir=str(FIXTURES_DIR),
         cache_ttl_quote=60,
         internal_api_key=TEST_INTERNAL_KEY,

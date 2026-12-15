@@ -517,3 +517,10 @@ INSERT INTO runs (id, kind, run_key, status) VALUES
 -- the notice points at the research attempt's runs row.
 INSERT INTO notifications (user_id, agent_id, channel, ref_kind, ref_id, route, reason, status, sent_at, dedupe_key) VALUES
   ('00000000-0000-0000-0000-00000000000a', '90000000-0000-0000-0000-0000000000a1', 'digest', 'research', '20000000-0000-0000-0000-0000000000a7', 'digest', 'quiet_hours', 'pending', NULL, 'seed-n-research');
+
+-- `company_fundamentals.status` (0095) enumerates three values: a stored hit and
+-- the two misses kept for a day.
+INSERT INTO company_fundamentals (symbol, provider, status, company_id, company_name, statements, mapping_version, fetched_at) VALUES
+  ('KO', 'edgar', 'ok', '0000021344', 'COCA COLA CO', '{"cik": "0000021344", "name": "COCA COLA CO", "annual": [], "quarterly": []}', 'edgar-map-v1', '2026-12-15T09:00:00Z'),
+  ('XYZFUND', 'edgar', 'no_company', NULL, NULL, NULL, 'edgar-map-v1', '2026-12-15T09:00:00Z'),
+  ('NOXBRL', 'edgar', 'no_facts', '0009999999', NULL, NULL, 'edgar-map-v1', '2026-12-15T09:00:00Z');

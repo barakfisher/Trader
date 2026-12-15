@@ -39,6 +39,7 @@ from app.deps import (
     get_vector_store,
     require_internal_key,
 )
+from app.fundamentals.registry import build_fundamentals_provider
 from app.llm.factory import configured_model
 from app.llm.user_models import fallback_from
 from app.models import (
@@ -99,6 +100,7 @@ async def assistant_message(
         user_id=user_id,
         agent_id=primary,
         news=news_on_demand(settings, engine, getattr(request.app.state, "redis", None)),
+        fundamentals=build_fundamentals_provider(settings),
         scheduling=_scheduling(settings, timezone),
     )
     turn = await ask(

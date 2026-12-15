@@ -538,7 +538,8 @@ async def test_run_tool_answers_the_models_mistakes_as_errors_it_can_read(
 
 def test_every_tool_is_named_once_and_closed_to_extra_arguments() -> None:
     names = [tool.spec.name for tool in TOOLS]
-    assert len(names) == len(set(names)) == 7
+    # Which names they are is pinned against SCAN_TOOLS in test_fundamentals_contract.py.
+    assert len(names) == len(set(names))
     assert all(tool.spec.parameters["additionalProperties"] is False for tool in TOOLS)
 
 

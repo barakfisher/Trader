@@ -457,3 +457,11 @@ while this file is out of date.
 | 444 | A 401, or a 403 that is not about credit, is `provider_refused`: the scan ends and its slot gives up at once; research stops at the first |
 | 445 | A scheduled research attempt learns how its run ended; any stop makes it `degraded`, and only a stop the user must end is told |
 | 446 | A research notice is its own kind, `research`, with its own digest line |
+| 447 | Financial statements are the universe's first new knowledge, ahead of phases B and C; their first PR is a tool for agents and Ask |
+| 448 | Our own bounded mapping over `companyfacts`, not `edgartools` |
+| 449 | Statements are fetched on demand and kept a day; a miss is kept like a hit; the store answers, with its date, when SEC cannot |
+| 450 | The agent picks annual or quarterly; a quarter is as the 10-Q reported it, each flow with its months; no fourth quarter or trailing twelve months is derived; ratios are annual only |
+| 451 | A financial company gets its reported figures, ROE and book value per share; EBIT, ROIC and debt to EBIT are `null` with "not meaningful for a financial company" |
+| 452 | The evidence validator reads a scale word as the sum it names |
+| 453 | A ticker's CIK comes from EDGAR's company lookup, and the two EDGAR clients share one spacing |
+| 454 | The ratios' definitions are the common ones, written in `ratios.py`, and a missing input is `None` |

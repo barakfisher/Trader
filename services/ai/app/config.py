@@ -246,6 +246,10 @@ class Settings(BaseSettings):
     #: Sent to SEC with every request; SEC asks automated clients to name
     #: themselves. A generic name by default - never a person's name or address.
     edgar_user_agent: str = DEFAULT_EDGAR_USER_AGENT
+    #: Where `get_fundamentals` reads a company's statements: `edgar` (SEC
+    #: companyfacts, keyless, the same User-Agent), `fixture` reads
+    #: data/fixtures/fundamentals.json, `off` answers from what is stored.
+    fundamentals_provider: Literal["edgar", "fixture", "off"] = "edgar"
 
     # LLM access. One gateway module (app/llm) reads all of this; no call site
     # names a provider. An unusable value here degrades to no narration rather

@@ -42,6 +42,10 @@ from app.core.money import minor_to_decimal_string
 from app.corpus.embeddings import BaseEmbedder
 from app.corpus.retrieval import hybrid_search
 from app.corpus.vector_store import VectorStore
+from app.fundamentals.answer import MAX_QUARTERS as MAX_FUNDAMENTAL_QUARTERS
+from app.fundamentals.answer import MAX_YEARS as MAX_FUNDAMENTAL_YEARS
+from app.fundamentals.answer import get_fundamentals
+from app.fundamentals.base import FundamentalsProvider
 from app.llm.base import ToolSpec
 from app.models import BackfillInstrument
 from app.news.entities import InstrumentRef
@@ -92,6 +96,8 @@ class ToolContext:
     news: NewsOnDemand | None = None
     #: When agents' scans are scheduled, for the assistant's `get_agents`; None is unknown.
     scheduling: Scheduling | None = None
+    #: Where `get_fundamentals` fetches statements; None answers only from what is stored.
+    fundamentals: FundamentalsProvider | None = None
 
 
 Handler = Callable[[ToolContext, Mapping[str, Any]], Awaitable[dict[str, Any]]]
@@ -564,6 +570,31 @@ TOOLS: tuple[Tool, ...] = (
         ),
         explain_concept,
     ),
+    Tool(
+        ToolSpec(
+            "get_fundamentals",
+            "A US-listed company's financial statements as filed with the SEC. annual (the "
+            f"default): up to {MAX_FUNDAMENTAL_YEARS} fiscal years of revenue, income, cash "
+            "flow, capex, debt, equity and shares, with EBIT, free cash flow, ROIC, ROE and "
+            "debt to EBIT computed from each year. quarterly: up to "
+            f"{MAX_FUNDAMENTAL_QUARTERS} 10-Q periods as reported, each flow with the months "
+            "it covers. A figure the filing lacks is listed as not reported.",
+            _object(
+                {
+                    "symbol": _SYMBOL,
+                    "period": {"type": "string", "enum": ["annual", "quarterly"]},
+                    "periods": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": MAX_FUNDAMENTAL_YEARS,
+                        "description": "How many years or quarters, newest first.",
+                    },
+                },
+                ["symbol"],
+            ),
+        ),
+        get_fundamentals,
+    ),
 )
 
 TOOLS_BY_NAME: dict[str, Tool] = {tool.spec.name: tool for tool in TOOLS}
@@ -607,6 +638,7 @@ def scan_context(
     now: datetime | None = None,
     news: NewsOnDemand | None = None,
     scheduling: Scheduling | None = None,
+    fundamentals: FundamentalsProvider | None = None,
 ) -> ToolContext:
     return ToolContext(
         engine=engine,
@@ -620,4 +652,5 @@ def scan_context(
         now=now or datetime.now(UTC),
         news=news,
         scheduling=scheduling,
+        fundamentals=fundamentals,
     )

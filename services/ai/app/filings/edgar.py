@@ -11,14 +11,9 @@
     request without a contact address in the User-Agent ("Undeclared Automated
     Tool", HTTP 403), and this service never sends one.
 
-**The User-Agent** is `edgar_user_agent`, a generic name by default. SEC asks
-automated clients to identify themselves; the two hosts above accepted the
-default on 2026-11-19. A refusal (403) is reported as such, so an operator
-knows to change the setting rather than look for an outage. The user's name or
-address never goes in it.
-
-**At most `REQUESTS_PER_SECOND`**, under SEC's fair-access limit of ten:
-requests are sequential and spaced. A run makes a dozen searches and at most
+**The client** (`edgar_client.py`) holds the User-Agent, the spacing under
+SEC's fair-access limit - shared with the fundamentals provider - and what a
+refusal means. A run makes a dozen searches and at most
 `MAX_COMPANIES_PER_RUN` (`upcoming.py`) company requests.
 
 **No retry here.** Full-text search answered HTTP 500 twice in about 25
@@ -29,8 +24,6 @@ failed run did not.
 
 from __future__ import annotations
 
-import asyncio
-import time
 from collections.abc import Callable, Mapping, Sequence
 from datetime import date
 from typing import Any
@@ -39,6 +32,7 @@ import httpx
 
 from app.core.logging import get_logger
 from app.filings.base import CompanyFilings, Filing, FilingHit, FilingsProviderError
+from app.filings.edgar_client import REQUESTS_PER_SECOND, TIMEOUT_SECONDS, EdgarClient, NotFound
 
 log = get_logger("filings.edgar")
 
@@ -46,13 +40,12 @@ SEARCH_URL = "https://efts.sec.gov/LATEST/search-index"
 SUBMISSIONS_URL = "https://data.sec.gov/submissions/CIK{cik}.json"
 ARCHIVES_URL = "https://www.sec.gov/Archives/edgar/data/{cik}/{folder}/{document}"
 
-#: SEC's fair-access limit is 10 a second; stay under it.
-REQUESTS_PER_SECOND = 8
 #: Full-text search answers 100 filings a page.
 SEARCH_PAGE_SIZE = 100
 #: Pages one search may read: 1,000 filings, about seven months of S-1s.
 MAX_SEARCH_PAGES = 10
-TIMEOUT_SECONDS = 30.0
+
+__all__ = ["REQUESTS_PER_SECOND", "TIMEOUT_SECONDS", "EdgarFilingsProvider", "cik10", "filing_url"]
 
 
 def cik10(value: str | int) -> str:
@@ -74,14 +67,12 @@ class EdgarFilingsProvider:
         *,
         user_agent: str,
         transport: httpx.AsyncBaseTransport | None = None,
-        clock: Callable[[], float] = time.monotonic,
-        sleep: Callable[[float], Any] = asyncio.sleep,
+        clock: Callable[[], float] | None = None,
+        sleep: Callable[[float], Any] | None = None,
     ) -> None:
-        self._headers = {"User-Agent": user_agent, "Accept-Encoding": "gzip, deflate"}
-        self._transport = transport
-        self._clock = clock
-        self._sleep = sleep
-        self._next_request_at = 0.0
+        self._client = EdgarClient(
+            provider=self.name, user_agent=user_agent, transport=transport, clock=clock, sleep=sleep
+        )
 
     async def search(self, forms: Sequence[str], start: date, end: date) -> list[FilingHit]:
         hits: list[FilingHit] = []
@@ -113,30 +104,11 @@ class EdgarFilingsProvider:
         except (KeyError, TypeError, ValueError) as exc:
             raise FilingsProviderError(self.name, f"{cik}: unreadable submissions") from exc
 
-    async def _get_json(self, url: str, params: Mapping[str, Any] | None) -> Any:
-        wait = self._next_request_at - self._clock()
-        if wait > 0:
-            await self._sleep(wait)
-        self._next_request_at = max(self._clock(), self._next_request_at) + 1 / REQUESTS_PER_SECOND
+    async def _get_json(self, url: str, params: dict[str, Any] | None) -> Any:
         try:
-            async with httpx.AsyncClient(
-                transport=self._transport, timeout=TIMEOUT_SECONDS, headers=self._headers
-            ) as client:
-                response = await client.get(url, params=params)
-        except httpx.HTTPError as exc:
-            raise FilingsProviderError(
-                self.name, f"request failed: {exc.__class__.__name__}"
-            ) from exc
-        if response.status_code == 403:
-            raise FilingsProviderError(
-                self.name, "HTTP 403: SEC refused the request; check EDGAR_USER_AGENT", refused=True
-            )
-        if response.status_code != 200:
-            raise FilingsProviderError(self.name, f"HTTP {response.status_code}")
-        try:
-            return response.json()
-        except ValueError as exc:
-            raise FilingsProviderError(self.name, "the answer is not JSON") from exc
+            return await self._client.get_json(url, params)
+        except NotFound as exc:
+            raise FilingsProviderError(self.name, "HTTP 404") from exc
 
 
 def _to_hit(row: Mapping[str, Any]) -> FilingHit | None:

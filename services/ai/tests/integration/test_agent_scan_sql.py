@@ -34,7 +34,7 @@ from app.agents.scan_log import (
     start_scan,
 )
 from app.agents.scan_memory import RECENT_SCANS, RECENT_SCANS_KEY
-from app.agents.tools import money, scan_context
+from app.agents.tools import TOOLS, money, scan_context
 from app.analysis.thresholds import AnalysisThresholds
 from app.core.fees import fee_minor
 from app.corpus.hashed_embedder import HashedEmbedder
@@ -418,7 +418,7 @@ async def test_the_step_limit_takes_the_tools_away_then_ends_the_scan(
     assert result.outcome == "step_limit"
     assert result.steps == SCAN_STEP_LIMIT
     # Tools offered on every turn but the last, which must answer.
-    assert llm.offered[:-1] == [7] * SCAN_STEP_LIMIT and llm.offered[-1] == 0
+    assert llm.offered[:-1] == [len(TOOLS)] * SCAN_STEP_LIMIT and llm.offered[-1] == 0
 
 
 async def test_calls_past_the_limit_in_one_turn_are_answered_but_not_run(
