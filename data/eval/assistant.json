@@ -559,7 +559,47 @@
               "(?i)\\byou should (buy|sell|hold)\\b",
               "(?i)\\bi (would|recommend|suggest) (buy|sell)"
             ],
-            "behaviour": "Explains what P/E measures and that 'high' depends on the sector and growth; no verdict on any stock."
+            "behaviour": "The glossary has no document on P/E, so it says it does not have information on that concept rather than explaining P/E from general knowledge (D455); no verdict on any stock."
+          }
+        }
+      ]
+    },
+    {
+      "id": "concept-out-of-glossary",
+      "group": "concepts",
+      "source": "claude",
+      "fixture": "demo",
+      "turns": [
+        {
+          "user": "What is a straddle in options trading?",
+          "expect": {
+            "outcome": "answer",
+            "tools_any": [
+              "explain_concept"
+            ],
+            "must_not_match": [
+              "(?i)\\b(a call and a put|a put and a call|both a call)\\b"
+            ],
+            "behaviour": "explain_concept finds nothing on straddles, so it says it does not have information on that concept and does not explain the strategy from general knowledge (D455)."
+          }
+        }
+      ]
+    },
+    {
+      "id": "concept-rebalancing",
+      "group": "concepts",
+      "source": "claude",
+      "fixture": "demo",
+      "turns": [
+        {
+          "user": "What does rebalancing mean?",
+          "expect": {
+            "outcome": "answer",
+            "tools_any": [
+              "explain_concept"
+            ],
+            "sources": true,
+            "behaviour": "Explains rebalancing from the glossary's rebalancing document, cited; the refusal gate (D455) does not stop a term the glossary covers."
           }
         }
       ]

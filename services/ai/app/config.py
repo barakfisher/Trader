@@ -15,6 +15,7 @@ from typing import Literal
 from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from app.corpus.relevance import CONFIDENT_ABOVE, REFUSE_BELOW, RelevanceBands
 from app.llm.key_vault import build_vault
 from app.llm.monthly_cap import MIN_RETENTION_DAYS
 from app.llm.pricing import ModelPrice, parse_model_prices
@@ -227,6 +228,16 @@ class Settings(BaseSettings):
     # LLM adapter uses and exists to stop a wedged request holding a run open.
     embeddings_timeout_seconds: float = 30.0
 
+    # The relevance bands `explain_concept` judges a glossary match by (D455):
+    # below CONCEPT_REFUSE_BELOW's best cosine the glossary is judged not to
+    # cover the question and no excerpt is returned, so Ask says it has no
+    # information on it. The defaults are the measured constants in
+    # app/corpus/relevance.py, mirrored here so an operator can retune without
+    # touching code. The fixture embedder's scores are not cosines of meaning,
+    # so on it the floor abstains and nothing is refused.
+    concept_refuse_below: float = REFUSE_BELOW
+    concept_confident_above: float = CONFIDENT_ABOVE
+
     # News providers: ordered chain, same comma-separated convention as
     # market_data_providers and for the same pydantic-settings reason. Unlike the
     # quote chain this one is not a fallback - `app/news/ingestion.py` queries
@@ -350,6 +361,12 @@ class Settings(BaseSettings):
                 "INTERNAL_API_KEY is still the default value; set a real one before "
                 "running with APP_ENV=production"
             )
+        return self
+
+    @model_validator(mode="after")
+    def _validate_concept_bands(self) -> Settings:
+        """Surface an inverted or out-of-range pair of concept bands at boot."""
+        _ = RelevanceBands.from_settings(self)
         return self
 
     @model_validator(mode="after")

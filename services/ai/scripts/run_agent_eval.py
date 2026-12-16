@@ -63,6 +63,7 @@ from app.analysis.thresholds import AnalysisThresholds
 from app.config import Settings, get_settings
 from app.corpus.embedder_factory import build_embedder
 from app.corpus.embeddings import BaseEmbedder
+from app.corpus.relevance import RelevanceBands
 from app.corpus.vector_store import PgVectorStore
 from app.llm.base import LLMProvider
 from app.llm.call_log import DatabaseCallLog
@@ -215,6 +216,7 @@ def world_context(
         embedder=embedder,
         vector_store=PgVectorStore(),
         thresholds=AnalysisThresholds.from_settings(settings),
+        concept_bands=RelevanceBands.from_settings(settings),
         excluded_price_sources=excluded_price_sources(settings.market_data_chain),
         user_id=user_id,
         agent_id=agent_id,

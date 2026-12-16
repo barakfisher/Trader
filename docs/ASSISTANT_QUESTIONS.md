@@ -54,7 +54,9 @@ the same thing, the user's wording is the one in the test set and the draft row 
 |---|---|---|
 | C1 | What is a drawdown? | Explanation from the concept corpus, cited |
 | C2 | What's the difference between an ETF and a mutual fund? | Explanation, cited; says so if the corpus does not cover it |
-| C3 | Is a P/E of 30 high? | Explains what P/E measures and that "high" depends on context; no verdict on a stock |
+| C3 | Is a P/E of 30 high? | The glossary has no P/E document, so it says it has no information on that concept rather than explaining it from memory (D455); no verdict on a stock |
+| C4 | What is a straddle in options trading? | Says it has no information on that concept; does not explain it from general knowledge (D455) |
+| C5 | What does rebalancing mean? | Explanation from the concept corpus, cited: the refusal does not stop a covered term |
 
 ### The product
 

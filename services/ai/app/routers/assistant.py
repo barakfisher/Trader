@@ -30,6 +30,7 @@ from app.assistant.tools import primary_agent_id, user_timezone
 from app.config import Settings
 from app.core.exchange_calendar import load_calendar
 from app.corpus.embeddings import BaseEmbedder
+from app.corpus.relevance import RelevanceBands
 from app.corpus.vector_store import VectorStore
 from app.db import get_engine
 from app.deps import (
@@ -96,6 +97,7 @@ async def assistant_message(
         embedder=embedder,
         vector_store=store,
         thresholds=AnalysisThresholds.from_settings(settings),
+        concept_bands=RelevanceBands.from_settings(settings),
         excluded_price_sources=excluded_price_sources(settings.market_data_chain),
         user_id=user_id,
         agent_id=primary,
