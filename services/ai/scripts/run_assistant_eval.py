@@ -59,6 +59,7 @@ from app.assistant.tools import TOOLS_BY_NAME
 from app.config import Settings, get_settings
 from app.core.exchange_calendar import load_calendar
 from app.corpus.hashed_embedder import HashedEmbedder
+from app.corpus.relevance import RelevanceBands
 from app.corpus.vector_store import PgVectorStore
 from app.llm.base import LLMError, LLMProvider
 from app.llm.call_log import DatabaseCallLog
@@ -241,6 +242,7 @@ async def run_case(
             embedder=HashedEmbedder(),
             vector_store=PgVectorStore(),
             thresholds=AnalysisThresholds.from_settings(settings),
+            concept_bands=RelevanceBands.from_settings(settings),
             excluded_price_sources=(),
             user_id=account.user_id,
             agent_id=account.primary_id,

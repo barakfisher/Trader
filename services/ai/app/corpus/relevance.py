@@ -1,8 +1,11 @@
 """Does the corpus actually cover this question? Three answers, not two.
 
 Measured for the extractive `/ask` (M3), which the assistant replaced (assistant
-PR 4); topic resolution still judges its matches with these bands
-(`app/topics/resolution.py`). The history below is that measurement's.
+PR 4). Topic resolution judges its matches with these bands
+(`app/topics/resolution.py`), and `explain_concept` - the tool agents and Ask
+read the glossary through - refuses below the floor (D455), with the bands from
+`CONCEPT_REFUSE_BELOW` and `CONCEPT_CONFIDENT_ABOVE`. The history below is that
+measurement's.
 
 M3's exit criterion is that `/ask` "correctly refuses out-of-index questions",
 so something has to decide. This is that decision, kept apart from the retrieval
@@ -76,6 +79,36 @@ class Relevance(StrEnum):
     WEAK = "weak"
     #: Nothing in the corpus is about this. Refuse.
     NONE = "none"
+
+
+@dataclass(frozen=True, slots=True)
+class RelevanceBands:
+    """The two thresholds as one value, so an operator can retune them (D455).
+
+    The defaults are the measured constants above; `Settings` mirrors them as
+    `CONCEPT_REFUSE_BELOW` and `CONCEPT_CONFIDENT_ABOVE`, the way the analysis
+    thresholds are mirrored. Retuning needs the eval set the module docstring
+    asks for, not a guess: the measured gap is three hundredths wide.
+    """
+
+    refuse_below: float = REFUSE_BELOW
+    confident_above: float = CONFIDENT_ABOVE
+
+    def __post_init__(self) -> None:
+        if not -1.0 <= self.refuse_below < self.confident_above <= 1.0:
+            raise ValueError(
+                "relevance bands need -1 <= refuse_below < confident_above <= 1, got "
+                f"{self.refuse_below} and {self.confident_above}"
+            )
+
+    @classmethod
+    def from_settings(cls, settings: object) -> RelevanceBands:
+        """Build from a `Settings` instance; typed as `object` so this module
+        never imports configuration (as `AnalysisThresholds.from_settings`)."""
+        return cls(
+            refuse_below=float(settings.concept_refuse_below),  # type: ignore[attr-defined]
+            confident_above=float(settings.concept_confident_above),  # type: ignore[attr-defined]
+        )
 
 
 @dataclass(frozen=True, slots=True)

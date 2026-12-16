@@ -8305,6 +8305,21 @@ Settings, because a collapsed row's height depends on the sizing rule (the user,
       filing never stated.
     - **Debt:** a company with no debt usually tags none, which reads as missing, so it has no ROIC (23 of
       100 random non-financials lacked a debt figure). Telling "no debt" from "not tagged" is not built.
+455. **`explain_concept` returns no excerpt for a question the glossary does not cover, and Ask explains a
+    concept only from the excerpts it got** (2026-12-16, from the Dec 14 review of Ask). Retrieval always
+    returns its two nearest chunks, so "what is a straddle" came back with drawdown's excerpt and the model
+    explained the term from memory beside an unrelated citation. The tool now judges the best cosine with
+    `relevance.judge`, the bands topic resolution already uses (`REFUSE_BELOW`, `CONFIDENT_ABOVE`), mirrored
+    as `CONCEPT_REFUSE_BELOW` and `CONCEPT_CONFIDENT_ABOVE` so an operator can retune them; below the floor it
+    answers `covered: false` and no excerpts, and a second excerpt the vector half scored below the floor is
+    dropped. Rule 1 of the Ask prompt says to explain a concept only from the excerpts and, when there are
+    none about the question, to say it has no information on it. Eval: C3 (P/E, not in the glossary) now
+    expects that answer; C4 (straddle) and C5 (rebalancing) test both sides.
+    - *Rejected:* a new constant for concepts. The measured bands are the only cosine evidence this corpus
+      has, and a second number fitted to nothing would look more precise than it is.
+    - **Debt:** the floor abstains on the fixture embedder (`judge`), which is what CI and the assistant eval
+      run on, so there the prompt rule alone stops an out-of-glossary answer. The bands are still the
+      sixteen-question measurement; nobody has refitted them on a real concept eval.
 
 ## Bugs that cost real time, and the lesson from each
 

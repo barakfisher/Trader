@@ -465,3 +465,4 @@ while this file is out of date.
 | 452 | The evidence validator reads a scale word as the sum it names |
 | 453 | A ticker's CIK comes from EDGAR's company lookup, and the two EDGAR clients share one spacing |
 | 454 | The ratios' definitions are the common ones, written in `ratios.py`, and a missing input is `None` |
+| 455 | `explain_concept` returns no excerpt for a question the glossary does not cover, and Ask explains a concept only from the excerpts it got |

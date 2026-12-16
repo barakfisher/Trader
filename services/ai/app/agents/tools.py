@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Awaitable, Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any
@@ -40,6 +40,7 @@ from app.analysis.sigma_move import sigma_move_findings
 from app.analysis.thresholds import AnalysisThresholds
 from app.core.money import minor_to_decimal_string
 from app.corpus.embeddings import BaseEmbedder
+from app.corpus.relevance import RelevanceBands, judge
 from app.corpus.retrieval import hybrid_search
 from app.corpus.vector_store import VectorStore
 from app.fundamentals.answer import MAX_QUARTERS as MAX_FUNDAMENTAL_QUARTERS
@@ -75,6 +76,10 @@ MAX_SEARCH_RESULTS = 10
 MAX_CONCEPT_CHUNKS = 2
 #: A concept excerpt is cut here: enough to define a term, not a chapter.
 MAX_CONCEPT_CHARS = 1200
+#: What `explain_concept` says when the glossary does not cover a question (D455).
+#: A description, not an instruction: tool results are data to the model, and
+#: what to do with an empty answer is the assistant's rule 1.
+CONCEPT_NOT_COVERED = "the glossary does not cover this"
 #: Fewer stored closes than this and a history or findings call backfills first.
 MIN_STORED_CLOSES = 20
 
@@ -98,6 +103,8 @@ class ToolContext:
     scheduling: Scheduling | None = None
     #: Where `get_fundamentals` fetches statements; None answers only from what is stored.
     fundamentals: FundamentalsProvider | None = None
+    #: The bands `explain_concept` judges a glossary match by (D455).
+    concept_bands: RelevanceBands = field(default_factory=RelevanceBands)
 
 
 Handler = Callable[[ToolContext, Mapping[str, Any]], Awaitable[dict[str, Any]]]
@@ -459,6 +466,17 @@ async def get_position(context: ToolContext, arguments: Mapping[str, Any]) -> di
 
 
 async def explain_concept(context: ToolContext, arguments: Mapping[str, Any]) -> dict[str, Any]:
+    """The glossary's excerpts on a term, or none when it does not cover it (D455).
+
+    Retrieval always returns its nearest chunks, so without a judgement a
+    question the glossary knows nothing about ("what is a straddle") came back
+    with drawdown's excerpt and the model explained the term from memory beside
+    an unrelated citation. The best cosine is judged against `concept_bands`:
+    below the floor no excerpt is returned. An excerpt the vector half itself
+    scored below the floor is dropped too, so a covered term does not bring an
+    unrelated second excerpt with it. On the fixture embedder the judgement
+    abstains (`judge`) and every excerpt is kept, as before.
+    """
     query = arguments.get("query")
     if not isinstance(query, str) or not query.strip():
         return {"error": "query is a term, e.g. 'drawdown' or 'expense ratio'"}
@@ -470,15 +488,41 @@ async def explain_concept(context: ToolContext, arguments: Mapping[str, Any]) ->
             query=query.strip(),
             limit=MAX_CONCEPT_CHUNKS,
         )
+    bands = context.concept_bands
+    judgement = judge(
+        result.best_similarity,
+        vector_is_semantic=result.vector_is_semantic,
+        refuse_below=bands.refuse_below,
+        confident_above=bands.confident_above,
+    )
+    chunks = (
+        [
+            chunk
+            for chunk in result.chunks
+            if not result.vector_is_semantic
+            or chunk.vector_similarity is None
+            or chunk.vector_similarity >= bands.refuse_below
+        ]
+        if judgement.is_answerable
+        else []
+    )
+    if not chunks:
+        return {
+            "query": query.strip(),
+            "covered": False,
+            "note": CONCEPT_NOT_COVERED,
+            "excerpts": [],
+        }
     return {
         "query": query.strip(),
+        "covered": True,
         "excerpts": [
             {
                 "concept": chunk.concept_slug,
                 "title": chunk.title,
                 "text": chunk.text[:MAX_CONCEPT_CHARS],
             }
-            for chunk in result.chunks
+            for chunk in chunks
         ],
     }
 
@@ -565,7 +609,8 @@ TOOLS: tuple[Tool, ...] = (
     Tool(
         ToolSpec(
             "explain_concept",
-            "A short excerpt from the product's finance glossary, e.g. 'sharpe ratio'.",
+            "A short excerpt from the product's finance glossary, e.g. 'sharpe ratio'. "
+            "No excerpts, with covered false, when the glossary does not cover the term.",
             _object({"query": {"type": "string"}}, ["query"]),
         ),
         explain_concept,
@@ -639,6 +684,7 @@ def scan_context(
     news: NewsOnDemand | None = None,
     scheduling: Scheduling | None = None,
     fundamentals: FundamentalsProvider | None = None,
+    concept_bands: RelevanceBands | None = None,
 ) -> ToolContext:
     return ToolContext(
         engine=engine,
@@ -653,4 +699,5 @@ def scan_context(
         news=news,
         scheduling=scheduling,
         fundamentals=fundamentals,
+        concept_bands=concept_bands or RelevanceBands(),
     )

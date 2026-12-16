@@ -31,6 +31,7 @@ from app.agents.scan_log import find_agent
 from app.agents.tools import scan_context
 from app.analysis.thresholds import AnalysisThresholds
 from app.corpus.embeddings import BaseEmbedder
+from app.corpus.relevance import RelevanceBands
 from app.corpus.vector_store import VectorStore
 from app.db import get_engine
 from app.deps import (
@@ -109,6 +110,7 @@ async def start_research(
         embedder=embedder,
         vector_store=store,
         thresholds=AnalysisThresholds.from_settings(settings),
+        concept_bands=RelevanceBands.from_settings(settings),
         excluded_price_sources=excluded_price_sources(settings.market_data_chain),
         user_id=user_id,
         agent_id=agent.agent_id,
